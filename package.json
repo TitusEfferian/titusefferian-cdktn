@@ -20,6 +20,7 @@
     "node": ">=22.0"
   },
   "dependencies": {
+    "@cdktn/provider-aws": "27.0.0",
     "cdktn": "^0.25.3",
     "constructs": "^10.8.1"
   },
