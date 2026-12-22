@@ -16,11 +16,6 @@
       "version": "5.18.0"
     },
     {
-      "name": "iam-oidc-provider",
-      "source": "terraform-aws-modules/iam/aws//modules/iam-oidc-provider",
-      "version": "6.12.0"
-    },
-    {
       "name": "iam-role",
       "source": "terraform-aws-modules/iam/aws//modules/iam-role",
       "version": "6.12.0"

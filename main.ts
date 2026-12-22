@@ -1,8 +1,8 @@
 import { App, S3Backend, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { EbsEncryptionByDefault } from "@cdktn/provider-aws/lib/ebs-encryption-by-default";
+import { IamOpenidConnectProvider } from "@cdktn/provider-aws/lib/iam-openid-connect-provider";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
-import { IamOidcProvider } from "./.gen/modules/iam-oidc-provider";
 import { IamRole } from "./.gen/modules/iam-role";
 import { S3Bucket } from "./.gen/modules/s3-bucket";
 
@@ -38,8 +38,11 @@ class BackboneStack extends AwsStack {
       versioning: { enabled: "true" },
       attachDenyInsecureTransportPolicy: true,
     });
-    const github = new IamOidcProvider(this, "github-oidc", {
+    // Not the iam-oidc-provider module: it stores the fingerprint of GitHub's certificate, so
+    // plans would show a change here every time GitHub renews it. AWS doesn't need it.
+    const github = new IamOpenidConnectProvider(this, "github-oidc", {
       url: "https://token.actions.githubusercontent.com",
+      clientIdList: ["sts.amazonaws.com"],
     });
     new IamRole(this, "ci-deploy", {
       name: "ci-deploy",
