@@ -5,12 +5,22 @@
   "projectId": "1412646b-277a-407b-928e-e463ebceee26",
   "sendCrashReports": "false",
   "targetVersions": {
-    "terraform": ">=1.5.7",
-    "opentofu": ">=1.6.0"
+    "terraform": ">=1.11.0"
   },
   "sendUsageTelemetry": "false",
   "terraformProviders": [],
-  "terraformModules": [],
+  "terraformModules": [
+    {
+      "name": "s3-bucket",
+      "source": "terraform-aws-modules/s3-bucket/aws",
+      "version": "5.18.0"
+    },
+    {
+      "name": "iam-role",
+      "source": "terraform-aws-modules/iam/aws//modules/iam-role",
+      "version": "6.12.0"
+    }
+  ],
   "context": {
     "failOnConstructsOutsideOfStacks": "true",
     "canonicalAssetHashes": "true",
