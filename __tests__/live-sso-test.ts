@@ -8,113 +8,11 @@ const VIEW_ONLY = "arn:aws:sso:::permissionSet/ssoins-77584f0bccdb27d7/ps-77580e
 const ADMIN_POLICY = "arn:aws:iam::aws:policy/AdministratorAccess";
 const VIEW_ONLY_POLICY = "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess";
 const ASSIGNEE = "47147ae8-6011-7037-1beb-8028a3d30990,USER,588497192517,AWS_ACCOUNT";
-// Written out here, not imported from the stack, so adding or losing an action fails the test.
-const AMPLIFY_READ_POLICY = {
-  Version: "2012-10-17",
-  Statement: [
-    {
-      Sid: "AmplifyHostingRead",
-      Effect: "Allow",
-      Action: [
-        "amplify:GetApp",
-        "amplify:GetArtifactUrl",
-        "amplify:GetBackendEnvironment",
-        "amplify:GetBranch",
-        "amplify:GetDomainAssociation",
-        "amplify:GetJob",
-        "amplify:GetWebACLForResource",
-        "amplify:ListApps",
-        "amplify:ListArtifacts",
-        "amplify:ListBackendEnvironments",
-        "amplify:ListBranches",
-        "amplify:ListDomainAssociations",
-        "amplify:ListJobs",
-        "amplify:ListResourcesForWebACL",
-        "amplify:ListTagsForResource",
-      ],
-      Resource: "*",
-    },
-    {
-      Sid: "AmplifyStudioRead",
-      Effect: "Allow",
-      Action: [
-        "amplifybackend:GetBackend",
-        "amplifybackend:GetBackendAPI",
-        "amplifybackend:GetBackendAPIModels",
-        "amplifybackend:GetBackendAuth",
-        "amplifybackend:GetBackendJob",
-        "amplifybackend:GetBackendStorage",
-        "amplifybackend:ListBackendJobs",
-        "amplifybackend:ListS3Buckets",
-        "amplifyuibuilder:ExportComponents",
-        "amplifyuibuilder:ExportForms",
-        "amplifyuibuilder:ExportThemes",
-        "amplifyuibuilder:GetCodegenJob",
-        "amplifyuibuilder:GetComponent",
-        "amplifyuibuilder:GetForm",
-        "amplifyuibuilder:GetMetadata",
-        "amplifyuibuilder:GetTheme",
-        "amplifyuibuilder:ListCodegenJobs",
-        "amplifyuibuilder:ListComponents",
-        "amplifyuibuilder:ListForms",
-        "amplifyuibuilder:ListTagsForResource",
-        "amplifyuibuilder:ListThemes",
-      ],
-      Resource: "*",
-    },
-    {
-      Sid: "AmplifyGen3Read",
-      Effect: "Allow",
-      Action: [
-        "amplifygen3:GetAccessControl",
-        "amplifygen3:GetAlias",
-        "amplifygen3:GetApp",
-        "amplifygen3:GetBranch",
-        "amplifygen3:GetDeployment",
-        "amplifygen3:GetDomainAssociation",
-        "amplifygen3:GetDomainConnectUrl",
-        "amplifygen3:GetEnvironment",
-        "amplifygen3:GetEnvironmentsForNetworkConnector",
-        "amplifygen3:GetFile",
-        "amplifygen3:GetFolder",
-        "amplifygen3:GetIdentityProviderConfig",
-        "amplifygen3:GetIntegrationConfiguration",
-        "amplifygen3:GetIntegrationConnection",
-        "amplifygen3:GetNetworkConnector",
-        "amplifygen3:GetRestoreWindow",
-        "amplifygen3:GetWebACLForResource",
-        "amplifygen3:ListAccessControls",
-        "amplifygen3:ListAliases",
-        "amplifygen3:ListApiKeys",
-        "amplifygen3:ListApps",
-        "amplifygen3:ListBranches",
-        "amplifygen3:ListDeploymentsForApp",
-        "amplifygen3:ListDeploymentsForEnvironment",
-        "amplifygen3:ListDomainAssociationsForAccount",
-        "amplifygen3:ListDomainAssociationsForApp",
-        "amplifygen3:ListEnvironmentVariables",
-        "amplifygen3:ListEnvironments",
-        "amplifygen3:ListGitBranches",
-        "amplifygen3:ListGitConnections",
-        "amplifygen3:ListIntegrationConfigurations",
-        "amplifygen3:ListIntegrationConnections",
-        "amplifygen3:ListIntegrationTypes",
-        "amplifygen3:ListNetworkConnectors",
-        "amplifygen3:ListPlanViolations",
-        "amplifygen3:ListRepositories",
-        "amplifygen3:ListResourcesForWebACL",
-        "amplifygen3:ListSourceUploads",
-        "amplifygen3:ListTagsForResource",
-      ],
-      Resource: "*",
-    },
-  ],
-};
 
 describe("LiveSsoStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
   const stack = new LiveSsoStack(app, "live-sso");
-  const { resource, import: imports } = JSON.parse(Testing.synth(stack, true));
+  const { resource, module, import: imports } = JSON.parse(Testing.synth(stack, true));
 
   // toEqual on the whole object, so an extra setting fails too: it would change AWS.
   // The keys are the Terraform addresses. If one changes, Terraform wants to replace the resource.
@@ -148,12 +46,51 @@ describe("LiveSsoStack", () => {
         "view-only-access-inline-policy": {
           ...common,
           permission_set_arn: "${aws_ssoadmin_permission_set.view-only-access.arn}",
-          inline_policy: JSON.stringify(AMPLIFY_READ_POLICY),
+          inline_policy: "${module.view-only-access-read-only.policy_json}",
         },
       },
       aws_ssoadmin_account_assignment: {
         "administrator-access-assignment": assignment("administrator-access"),
         "view-only-access-assignment": assignment("view-only-access"),
+      },
+    });
+  });
+
+  it("lets only ViewOnlyAccess read Amplify, without the reads that return a secret", () => {
+    expect(module).toEqual({
+      "view-only-access-read-only": {
+        source: "terraform-aws-modules/iam/aws//modules/iam-read-only-policy",
+        version: "6.12.0",
+        create_policy: false,
+        allow_cloudwatch_logs_query: false,
+        allow_predefined_sts_actions: false,
+        allow_web_console_services: false,
+        allowed_services: ["amplify", "amplifybackend", "amplifygen3", "amplifyuibuilder"],
+        source_inline_policy_documents: [
+          JSON.stringify({
+            Version: "2012-10-17",
+            Statement: [
+              {
+                Sid: "AmplifyExportRead",
+                Effect: "Allow",
+                Action: "amplifyuibuilder:Export*",
+                Resource: "*",
+              },
+              {
+                Sid: "AmplifyDenySecrets",
+                Effect: "Deny",
+                Action: [
+                  "amplify:GetWebHook",
+                  "amplify:ListWebHooks",
+                  "amplifybackend:GetToken",
+                  "amplifygen3:GetApiKey",
+                  "amplifygen3:GetSourceUpload",
+                ],
+                Resource: "*",
+              },
+            ],
+          }),
+        ],
       },
     });
   });

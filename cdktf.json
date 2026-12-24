@@ -19,6 +19,11 @@
       "name": "iam-role",
       "source": "terraform-aws-modules/iam/aws//modules/iam-role",
       "version": "6.12.0"
+    },
+    {
+      "name": "iam-read-only-policy",
+      "source": "terraform-aws-modules/iam/aws//modules/iam-read-only-policy",
+      "version": "6.12.0"
     }
   ],
   "context": {
