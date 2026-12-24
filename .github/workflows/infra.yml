@@ -53,9 +53,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Separate, so npm packages and Terraform providers never run with a token that can write to pull
-  # requests. Keep it that way: no npm ci, npx or third-party actions here. The script is as trusted
-  # as this file, because both come from the same commit.
   comment:
     needs: infra
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.infra.outputs.pr) }}
