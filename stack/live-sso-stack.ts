@@ -7,7 +7,6 @@ import { ACCOUNT, AwsStack } from "./aws-stack";
 const INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
 const USER_ID = "47147ae8-6011-7037-1beb-8028a3d30990";
 
-// Don't rename the ids: they're the Terraform addresses, and a new one means a new resource.
 const PERMISSION_SETS = [
   {
     id: "administrator-access",
@@ -23,13 +22,10 @@ const PERMISSION_SETS = [
   },
 ];
 
-// Deployed by CI on every merge.
-// The user is left out: this repo is public, and managing the user would put a name and email in it.
-// The AWSReservedSSO_* roles are left to Identity Center, which creates and updates them.
 export class LiveSsoStack extends AwsStack {
   constructor(scope: Construct, id: string) {
     super(scope, id);
-    const lifecycle = { preventDestroy: true }; // Losing any of these can lock the owner out.
+    const lifecycle = { preventDestroy: true };
 
     for (const { id, name, arn, policyArn } of PERMISSION_SETS) {
       const permissionSet = new SsoadminPermissionSet(this, id, {
@@ -53,7 +49,6 @@ export class LiveSsoStack extends AwsStack {
         targetId: ACCOUNT,
         lifecycle,
       });
-      // Can be removed after the first deploy, and the ARNs above with them.
       permissionSet.importFrom(`${arn},${INSTANCE_ARN}`);
       policy.importFrom(`${policyArn},${arn},${INSTANCE_ARN}`);
       assignment.importFrom(`${USER_ID},USER,${ACCOUNT},AWS_ACCOUNT,${arn},${INSTANCE_ARN}`);
