@@ -71,34 +71,6 @@ export function errorExcerpt(log: string): string {
   return excerpt.slice(0, 100).join("");
 }
 
-export function planReport(run: Run, results: PlanResult[]): string {
-  const failed = results.some((result) => result.status === "failed");
-  const title = failed ? "❌ Terraform plan failed" : "✅ Terraform plan";
-  const columns = ["Stack", "Result", "Changes", "Deployed"];
-  let markdown = heading(title, run) + table(columns, results.map(planRow));
-
-  results.forEach((result, index) => {
-    const plansLeft = results.length - index;
-    const share = Math.floor((MAX_COMMENT_BYTES - Buffer.byteLength(markdown)) / plansLeft);
-    const text = result.status === "planned" ? result.plan : result.error;
-    markdown += details(`<code>${result.stack}</code>`, text, share, run);
-  });
-  return markdown;
-}
-
-export function deployReport(run: Run, results: DeployResult[], error?: string): string {
-  const title = error === undefined ? "✅ Deployed" : "❌ Deploy failed";
-  const columns = ["Stack", "Result", "Changes"];
-  let markdown = heading(title, run) + table(columns, results.map(deployRow));
-
-  if (error !== undefined) {
-    markdown += "\nAnything changed before the error stays changed.\n";
-    const room = MAX_COMMENT_BYTES - Buffer.byteLength(markdown);
-    markdown += details("Error", error, room, run, "<details open>");
-  }
-  return markdown;
-}
-
 function planRow(result: PlanResult): string[] {
   const stack = `\`${result.stack}\``;
   const deployed = isLive(result.stack) ? "CI on merge" : "by hand";
@@ -121,6 +93,13 @@ function heading(title: string, run: Run): string {
 function table(columns: string[], rows: string[][]): string {
   const separator = columns.map(() => "---");
   return [columns, separator, ...rows].map((cells) => `| ${cells.join(" | ")} |\n`).join("");
+}
+
+function cutToBytes(text: string, maxBytes: number): string {
+  const bytes = Buffer.from(text);
+  if (bytes.length <= maxBytes) return text;
+  const cut = bytes.subarray(0, maxBytes);
+  return cut.subarray(0, cut.lastIndexOf("\n") + 1).toString();
 }
 
 function details(
@@ -149,9 +128,30 @@ function details(
   ].join("\n");
 }
 
-function cutToBytes(text: string, maxBytes: number): string {
-  const bytes = Buffer.from(text);
-  if (bytes.length <= maxBytes) return text;
-  const cut = bytes.subarray(0, maxBytes);
-  return cut.subarray(0, cut.lastIndexOf("\n") + 1).toString();
+export function planReport(run: Run, results: PlanResult[]): string {
+  const failed = results.some((result) => result.status === "failed");
+  const title = failed ? "❌ Terraform plan failed" : "✅ Terraform plan";
+  const columns = ["Stack", "Result", "Changes", "Deployed"];
+  let markdown = heading(title, run) + table(columns, results.map(planRow));
+
+  results.forEach((result, index) => {
+    const plansLeft = results.length - index;
+    const share = Math.floor((MAX_COMMENT_BYTES - Buffer.byteLength(markdown)) / plansLeft);
+    const text = result.status === "planned" ? result.plan : result.error;
+    markdown += details(`<code>${result.stack}</code>`, text, share, run);
+  });
+  return markdown;
+}
+
+export function deployReport(run: Run, results: DeployResult[], error?: string): string {
+  const title = error === undefined ? "✅ Deployed" : "❌ Deploy failed";
+  const columns = ["Stack", "Result", "Changes"];
+  let markdown = heading(title, run) + table(columns, results.map(deployRow));
+
+  if (error !== undefined) {
+    markdown += "\nAnything changed before the error stays changed.\n";
+    const room = MAX_COMMENT_BYTES - Buffer.byteLength(markdown);
+    markdown += details("Error", error, room, run, "<details open>");
+  }
+  return markdown;
 }

@@ -14,10 +14,33 @@ interface Comment {
   body: string;
 }
 
-async function main(command: string | undefined): Promise<void> {
-  if (command === "check-merged") await checkMerged();
-  else if (command === "comment") await comment();
-  else throw new Error("Usage: node ci/pull-request.ts check-merged|comment");
+function env(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`The environment variable ${name} is not set.`);
+  return value;
+}
+
+async function callGitHub<T>(method: string, path: string, body?: object): Promise<T> {
+  const url = `${env("GITHUB_API_URL")}/repos/${env("GITHUB_REPOSITORY")}/${path}`;
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${env("GH_TOKEN")}`,
+      "Content-Type": "application/json",
+      "X-GitHub-Api-Version": "2022-11-28",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw new Error(`${method} ${url} failed: ${response.status} ${await response.text()}`);
+  }
+  return (await response.json()) as T;
+}
+
+function runUrl(): string {
+  const repo = `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}`;
+  return `${repo}/actions/runs/${env("GITHUB_RUN_ID")}/attempts/${env("GITHUB_RUN_ATTEMPT")}`;
 }
 
 async function checkMerged(): Promise<void> {
@@ -26,17 +49,6 @@ async function checkMerged(): Promise<void> {
   const merged = pulls.find((pull) => pull.merged_at && pull.merge_commit_sha === sha);
   if (!merged) throw new Error(`Commit ${sha} didn't come from a merged pull request.`);
   appendFileSync(env("GITHUB_OUTPUT"), `pr=${merged.number}\n`);
-}
-
-async function comment(): Promise<void> {
-  const marker = `<!-- infra-${env("KIND")} -->`;
-  const body = `${marker}\n${readResult()}`;
-
-  const existing = await findComment(marker);
-  const saved = existing
-    ? await callGitHub<Comment>("PATCH", `issues/comments/${existing.id}`, { body })
-    : await callGitHub<Comment>("POST", `issues/${env("PR")}/comments`, { body });
-  console.log(saved.html_url);
 }
 
 function readResult(): string {
@@ -64,33 +76,21 @@ async function findComment(marker: string): Promise<Comment | undefined> {
   }
 }
 
-async function callGitHub<T>(method: string, path: string, body?: object): Promise<T> {
-  const url = `${env("GITHUB_API_URL")}/repos/${env("GITHUB_REPOSITORY")}/${path}`;
-  const response = await fetch(url, {
-    method,
-    headers: {
-      Accept: "application/vnd.github+json",
-      Authorization: `Bearer ${env("GH_TOKEN")}`,
-      "Content-Type": "application/json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new Error(`${method} ${url} failed: ${response.status} ${await response.text()}`);
-  }
-  return (await response.json()) as T;
+async function comment(): Promise<void> {
+  const marker = `<!-- infra-${env("KIND")} -->`;
+  const body = `${marker}\n${readResult()}`;
+
+  const existing = await findComment(marker);
+  const saved = existing
+    ? await callGitHub<Comment>("PATCH", `issues/comments/${existing.id}`, { body })
+    : await callGitHub<Comment>("POST", `issues/${env("PR")}/comments`, { body });
+  console.log(saved.html_url);
 }
 
-function runUrl(): string {
-  const repo = `${env("GITHUB_SERVER_URL")}/${env("GITHUB_REPOSITORY")}`;
-  return `${repo}/actions/runs/${env("GITHUB_RUN_ID")}/attempts/${env("GITHUB_RUN_ATTEMPT")}`;
-}
-
-function env(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`The environment variable ${name} is not set.`);
-  return value;
+async function main(command: string | undefined): Promise<void> {
+  if (command === "check-merged") await checkMerged();
+  else if (command === "comment") await comment();
+  else throw new Error("Usage: node ci/pull-request.ts check-merged|comment");
 }
 
 main(process.argv[2]).catch((error: unknown) => {
