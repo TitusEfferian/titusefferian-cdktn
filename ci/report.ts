@@ -1,28 +1,19 @@
-// Builds the Markdown for the pull request comments. Nothing here runs a command or reads a file:
-// infra.ts does that, and passes in what it found.
-
-// GitHub rejects comments over 65,536 characters. Counting bytes is stricter: "é" has two.
 const MAX_COMMENT_BYTES = 60_000;
-// Kept free in every collapsible block, for what goes around the text.
 const WRAPPER_BYTES = 500;
 
-/** The commit that was planned or deployed, and the link to its run on GitHub. */
 export interface Run {
   commit: string;
   url: string;
 }
 
-/** How planning one stack went. */
 export type PlanResult =
   | { status: "planned"; stack: string; changes: string; plan: string }
   | { status: "failed"; stack: string; error: string };
 
-/** How deploying one stack went. */
 export type DeployResult =
   | { status: "deployed"; stack: string; changes: string }
   | { status: "unfinished"; stack: string };
 
-/** The parts of `terraform show -json` that are used here. */
 export interface TerraformPlan {
   applyable?: boolean;
   resource_changes?: {
@@ -31,20 +22,17 @@ export interface TerraformPlan {
   }[];
 }
 
-/** CI deploys these stacks on every merge. The others are deployed by hand. */
 export function isLive(stack: string): boolean {
   return stack.startsWith("live-");
 }
 
-/** Sums up a plan, for example "1 to add, 2 to change". */
 export function summarizeChanges(plan: TerraformPlan): string {
   const changes = (plan.resource_changes ?? [])
-    .filter((resource) => resource.mode === "managed") // The others are data sources: only read.
+    .filter((resource) => resource.mode === "managed")
     .map((resource) => resource.change);
   const count = (actions: string) =>
     changes.filter((change) => change.actions.join("+") === actions).length;
 
-  // An import comes on top of the action: a resource can be imported and changed at once.
   const imports = changes.filter((change) => change.importing).length;
   const adds = count("create");
   const updates = count("update");
@@ -62,13 +50,6 @@ export function summarizeChanges(plan: TerraformPlan): string {
   return plan.applyable ? "Only outputs or state" : "No changes";
 }
 
-/**
- * Finds what a deploy changed in one stack, for example "1 added, 0 changed, 0 destroyed".
- *
- * Stacks deploy at the same time, so their output is mixed in the log. cdktn puts the stack's name
- * and two spaces before each piece of output, not before each line. So a line without a name
- * belongs to the last stack named.
- */
 export function appliedChanges(log: string, stack: string): string | undefined {
   let current: string | undefined;
   for (const line of log.split("\n")) {
@@ -81,9 +62,8 @@ export function appliedChanges(log: string, stack: string): string | undefined {
   return undefined;
 }
 
-/** The error in cdktn's log, without the stack trace after it. If there is none, the last lines. */
 export function errorExcerpt(log: string): string {
-  const lines = log.split(/(?<=\n)/); // Splits after each line end, so the lines keep theirs.
+  const lines = log.split(/(?<=\n)/);
   const traceStart = lines.findIndex((line) => line.includes("Invoking Terraform CLI failed"));
   const beforeTrace = traceStart === -1 ? lines : lines.slice(0, traceStart);
   const errorStart = beforeTrace.findIndex((line) => /^([^ ]+ {2})?Error: /.test(line));
@@ -91,7 +71,6 @@ export function errorExcerpt(log: string): string {
   return excerpt.slice(0, 100).join("");
 }
 
-/** The comment on an open pull request: a table of all stacks, then the full plan of each. */
 export function planReport(run: Run, results: PlanResult[]): string {
   const failed = results.some((result) => result.status === "failed");
   const title = failed ? "❌ Terraform plan failed" : "✅ Terraform plan";
@@ -99,7 +78,6 @@ export function planReport(run: Run, results: PlanResult[]): string {
   let markdown = heading(title, run) + table(columns, results.map(planRow));
 
   results.forEach((result, index) => {
-    // Each plan may use an equal share of what the ones before it left over.
     const plansLeft = results.length - index;
     const share = Math.floor((MAX_COMMENT_BYTES - Buffer.byteLength(markdown)) / plansLeft);
     const text = result.status === "planned" ? result.plan : result.error;
@@ -108,7 +86,6 @@ export function planReport(run: Run, results: PlanResult[]): string {
   return markdown;
 }
 
-/** The comment after a merge. `error` is only there if the deploy failed. */
 export function deployReport(run: Run, results: DeployResult[], error?: string): string {
   const title = error === undefined ? "✅ Deployed" : "❌ Deploy failed";
   const columns = ["Stack", "Result", "Changes"];
@@ -146,7 +123,6 @@ function table(columns: string[], rows: string[][]): string {
   return [columns, separator, ...rows].map((cells) => `| ${cells.join(" | ")} |\n`).join("");
 }
 
-/** A collapsible block with the text as code, cut to fit in the given number of bytes. */
 function details(
   title: string,
   text: string,
@@ -157,7 +133,6 @@ function details(
   const shown = cutToBytes(text, maxBytes - WRAPPER_BYTES);
   const note =
     shown === text ? "" : `\n✂️ Too long for a comment. [The run](${run.url}) has the rest.\n`;
-  // The text would end the code block early if it contained the same row of backticks.
   let fence = "```";
   while (shown.includes(fence)) fence += "`";
 
@@ -174,7 +149,6 @@ function details(
   ].join("\n");
 }
 
-/** Shortens a text to at most this many bytes, without leaving half a line at the end. */
 function cutToBytes(text: string, maxBytes: number): string {
   const bytes = Buffer.from(text);
   if (bytes.length <= maxBytes) return text;
