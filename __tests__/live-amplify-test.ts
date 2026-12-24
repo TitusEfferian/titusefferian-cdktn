@@ -8,6 +8,7 @@ describe("LiveAmplifyStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
   const stack = new LiveAmplifyStack(app, "live-amplify");
   const { resource, import: imports } = JSON.parse(Testing.synth(stack, true));
+  const { aws_amplify_app, aws_amplify_branch, aws_amplify_domain_association } = resource;
 
   // toEqual on the whole object, so an extra setting fails too: it would change AWS.
   // The keys are the Terraform addresses. If one changes, Terraform wants to replace the resource.
@@ -28,7 +29,8 @@ describe("LiveAmplifyStack", () => {
       framework,
     });
 
-    expect(resource).toEqual({
+    // The other types are in amplify-backends-test.ts.
+    expect({ aws_amplify_app, aws_amplify_branch, aws_amplify_domain_association }).toEqual({
       aws_amplify_app: {
         "headless-amplify": {
           ...github("headless-amplify", "8063ea8f-3563-4de1-aadb-57c55d7ea21a"),
@@ -79,6 +81,7 @@ describe("LiveAmplifyStack", () => {
       aws_amplify_domain_association: {
         "fukunon-domain": {
           app_id: "${aws_amplify_app.fukunon.id}",
+          depends_on: ["aws_cloudformation_stack.amplify-fukunon-production-62840"],
           domain_name: "fukunon.com",
           wait_for_verification: false,
           certificate_settings: { type: "AMPLIFY_MANAGED" },
@@ -93,7 +96,8 @@ describe("LiveAmplifyStack", () => {
   });
 
   it("imports the existing resources", () => {
-    expect(imports).toEqual([
+    const amplify = imports.filter(({ to }: { to: string }) => to.startsWith("aws_amplify_"));
+    expect(amplify).toEqual([
       { to: "aws_amplify_app.headless-amplify", id: "d18f52ufthy26x" },
       { to: "aws_amplify_branch.headless-amplify-main", id: "d18f52ufthy26x/main" },
       { to: "aws_amplify_app.testing-federate-gen-2", id: "d302uycf4eux83" },

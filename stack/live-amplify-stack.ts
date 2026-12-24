@@ -5,6 +5,7 @@ import {
   AmplifyDomainAssociation,
   type AmplifyDomainAssociationConfig,
 } from "@cdktn/provider-aws/lib/amplify-domain-association";
+import { addAmplifyBackends } from "./amplify-backends";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
@@ -128,5 +129,6 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${domain.domainName}${suffix}`);
       }
     }
+    addAmplifyBackends(this);
   }
 }
