@@ -12,7 +12,7 @@ const ASSIGNEE = "47147ae8-6011-7037-1beb-8028a3d30990,USER,588497192517,AWS_ACC
 describe("LiveSsoStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
   const stack = new LiveSsoStack(app, "live-sso");
-  const { resource, import: imports } = JSON.parse(Testing.synth(stack, true));
+  const { resource, module, import: imports } = JSON.parse(Testing.synth(stack, true));
 
   // toEqual on the whole object, so an extra setting fails too: it would change AWS.
   // The keys are the Terraform addresses. If one changes, Terraform wants to replace the resource.
@@ -42,9 +42,55 @@ describe("LiveSsoStack", () => {
         "administrator-access-policy": policy("administrator-access", ADMIN_POLICY),
         "view-only-access-policy": policy("view-only-access", VIEW_ONLY_POLICY),
       },
+      aws_ssoadmin_permission_set_inline_policy: {
+        "view-only-access-inline-policy": {
+          ...common,
+          permission_set_arn: "${aws_ssoadmin_permission_set.view-only-access.arn}",
+          inline_policy: "${module.view-only-access-read-only.policy_json}",
+        },
+      },
       aws_ssoadmin_account_assignment: {
         "administrator-access-assignment": assignment("administrator-access"),
         "view-only-access-assignment": assignment("view-only-access"),
+      },
+    });
+  });
+
+  it("lets only ViewOnlyAccess read Amplify, without the reads that return a secret", () => {
+    expect(module).toEqual({
+      "view-only-access-read-only": {
+        source: "terraform-aws-modules/iam/aws//modules/iam-read-only-policy",
+        version: "6.12.0",
+        create_policy: false,
+        allow_cloudwatch_logs_query: false,
+        allow_predefined_sts_actions: false,
+        allow_web_console_services: false,
+        allowed_services: ["amplify", "amplifybackend", "amplifygen3", "amplifyuibuilder"],
+        source_inline_policy_documents: [
+          JSON.stringify({
+            Version: "2012-10-17",
+            Statement: [
+              {
+                Sid: "AmplifyExportRead",
+                Effect: "Allow",
+                Action: "amplifyuibuilder:Export*",
+                Resource: "*",
+              },
+              {
+                Sid: "AmplifyDenySecrets",
+                Effect: "Deny",
+                Action: [
+                  "amplify:GetWebHook",
+                  "amplify:ListWebHooks",
+                  "amplifybackend:GetToken",
+                  "amplifygen3:GetApiKey",
+                  "amplifygen3:GetSourceUpload",
+                ],
+                Resource: "*",
+              },
+            ],
+          }),
+        ],
       },
     });
   });

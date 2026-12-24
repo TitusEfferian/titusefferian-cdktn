@@ -2,6 +2,8 @@ import { Construct } from "constructs";
 import { SsoadminAccountAssignment } from "@cdktn/provider-aws/lib/ssoadmin-account-assignment";
 import { SsoadminManagedPolicyAttachment } from "@cdktn/provider-aws/lib/ssoadmin-managed-policy-attachment";
 import { SsoadminPermissionSet } from "@cdktn/provider-aws/lib/ssoadmin-permission-set";
+import { SsoadminPermissionSetInlinePolicy } from "@cdktn/provider-aws/lib/ssoadmin-permission-set-inline-policy";
+import { IamReadOnlyPolicy } from "../.gen/modules/iam-read-only-policy";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
 const INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
@@ -19,6 +21,34 @@ const PERMISSION_SETS = [
     name: "ViewOnlyAccess",
     arn: "arn:aws:sso:::permissionSet/ssoins-77584f0bccdb27d7/ps-77580eac667e490a",
     policyArn: "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess",
+    readOnlyPolicy: {
+      allowedServices: ["amplify", "amplifybackend", "amplifygen3", "amplifyuibuilder"],
+      sourceInlinePolicyDocuments: [
+        JSON.stringify({
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Sid: "AmplifyExportRead",
+              Effect: "Allow",
+              Action: "amplifyuibuilder:Export*",
+              Resource: "*",
+            },
+            {
+              Sid: "AmplifyDenySecrets",
+              Effect: "Deny",
+              Action: [
+                "amplify:GetWebHook",
+                "amplify:ListWebHooks",
+                "amplifybackend:GetToken",
+                "amplifygen3:GetApiKey",
+                "amplifygen3:GetSourceUpload",
+              ],
+              Resource: "*",
+            },
+          ],
+        }),
+      ],
+    },
   },
 ];
 
@@ -27,7 +57,7 @@ export class LiveSsoStack extends AwsStack {
     super(scope, id);
     const lifecycle = { preventDestroy: true };
 
-    for (const { id, name, arn, policyArn } of PERMISSION_SETS) {
+    for (const { id, name, arn, policyArn, readOnlyPolicy } of PERMISSION_SETS) {
       const permissionSet = new SsoadminPermissionSet(this, id, {
         instanceArn: INSTANCE_ARN,
         name,
@@ -49,6 +79,21 @@ export class LiveSsoStack extends AwsStack {
         targetId: ACCOUNT,
         lifecycle,
       });
+      if (readOnlyPolicy) {
+        const readOnly = new IamReadOnlyPolicy(this, `${id}-read-only`, {
+          createPolicy: false,
+          allowCloudwatchLogsQuery: false,
+          allowPredefinedStsActions: false,
+          allowWebConsoleServices: false,
+          ...readOnlyPolicy,
+        });
+        new SsoadminPermissionSetInlinePolicy(this, `${id}-inline-policy`, {
+          instanceArn: INSTANCE_ARN,
+          permissionSetArn: permissionSet.arn,
+          inlinePolicy: readOnly.policyJsonOutput,
+          lifecycle,
+        });
+      }
       permissionSet.importFrom(`${arn},${INSTANCE_ARN}`);
       policy.importFrom(`${policyArn},${arn},${INSTANCE_ARN}`);
       assignment.importFrom(`${USER_ID},USER,${ACCOUNT},AWS_ACCOUNT,${arn},${INSTANCE_ARN}`);
