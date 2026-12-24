@@ -21,11 +21,11 @@ describe("LiveAmplifyStack", () => {
       repository: `https://github.com/TitusEfferian/${repo}`,
       iam_service_role_arn: `${ROLE}-${role}`,
     });
-    const branch = (appId: string, name: string, framework?: string) => ({
+    const branch = (appId: string, name: string, framework: string) => ({
       app_id: `\${aws_amplify_app.${appId}.id}`,
       branch_name: name,
       stage: "PRODUCTION",
-      ...(framework && { framework }),
+      framework,
     });
 
     expect(resource).toEqual({
@@ -53,7 +53,6 @@ describe("LiveAmplifyStack", () => {
           platform: "WEB_COMPUTE",
           ...singapore,
         },
-        "testing-svelte": { name: "testing-svelte", ...spa, ...singapore },
         rhychord: { name: "rhychord", ...al2, ...singapore },
         "daftar-calon-legislatif": { name: "daftar-calon-legislatif", ...al2, ...singapore },
         fukunon: {
@@ -76,7 +75,6 @@ describe("LiveAmplifyStack", () => {
           lifecycle,
         },
         "lawyer-ai-master": { ...branch("lawyer-ai", "master", "Next.js - SSR"), ...singapore },
-        "testing-svelte-staging": { ...branch("testing-svelte", "staging"), ...singapore },
       },
       aws_amplify_domain_association: {
         "fukunon-domain": {
@@ -104,11 +102,6 @@ describe("LiveAmplifyStack", () => {
       { to: "aws_amplify_branch.japanese-law-ai-master", id: "d3f8c2qe75sstx/master" },
       { to: "aws_amplify_app.lawyer-ai", id: "d4wykndjqpzrb@ap-southeast-1" },
       { to: "aws_amplify_branch.lawyer-ai-master", id: "d4wykndjqpzrb/master@ap-southeast-1" },
-      { to: "aws_amplify_app.testing-svelte", id: "d1gs9445rq7bag@ap-southeast-1" },
-      {
-        to: "aws_amplify_branch.testing-svelte-staging",
-        id: "d1gs9445rq7bag/staging@ap-southeast-1",
-      },
       { to: "aws_amplify_app.rhychord", id: "d1jncqlk5uhh6j@ap-southeast-1" },
       { to: "aws_amplify_app.daftar-calon-legislatif", id: "d1w990lxvmk8je@ap-southeast-1" },
       { to: "aws_amplify_app.fukunon", id: "d3n1httysyqoz7@ap-southeast-1" },

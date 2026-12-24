@@ -62,14 +62,6 @@ const APPS: LiveApp[] = [
     branches: [{ branchName: "master", stage: "PRODUCTION", framework: "Next.js - SSR" }],
   },
   {
-    id: "testing-svelte",
-    appId: "d1gs9445rq7bag",
-    name: "testing-svelte",
-    region: SINGAPORE,
-    customRule: SPA_RULE,
-    branches: [{ branchName: "staging", stage: "PRODUCTION" }],
-  },
-  {
     id: "rhychord",
     appId: "d1jncqlk5uhh6j",
     name: "rhychord",
