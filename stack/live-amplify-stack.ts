@@ -1,17 +1,12 @@
 import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
-import {
-  AmplifyDomainAssociation,
-  type AmplifyDomainAssociationConfig,
-} from "@cdktn/provider-aws/lib/amplify-domain-association";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
   appId: string;
   branches?: Omit<AmplifyBranchConfig, "appId">[];
-  domains?: Omit<AmplifyDomainAssociationConfig, "appId">[];
 }
 
 const SINGAPORE = "ap-southeast-1";
@@ -62,40 +57,11 @@ const APPS: LiveApp[] = [
     branches: [{ branchName: "master", stage: "PRODUCTION", framework: "Next.js - SSR" }],
   },
   {
-    id: "rhychord",
-    appId: "d1jncqlk5uhh6j",
-    name: "rhychord",
-    region: SINGAPORE,
-    environmentVariables: AL2_IMAGE,
-  },
-  {
     id: "daftar-calon-legislatif",
     appId: "d1w990lxvmk8je",
     name: "daftar-calon-legislatif",
     region: SINGAPORE,
     environmentVariables: AL2_IMAGE,
-  },
-  {
-    // Its production branch belongs to the CloudFormation stack amplify-fukunon-production-62840.
-    id: "fukunon",
-    appId: "d3n1httysyqoz7",
-    name: "Fukunon",
-    region: SINGAPORE,
-    environmentVariables: AL2_IMAGE,
-    customRule: [
-      { source: "https://fukunon.com", target: "https://www.fukunon.com", status: "302" },
-    ],
-    domains: [
-      {
-        domainName: "fukunon.com",
-        waitForVerification: false,
-        certificateSettings: { type: "AMPLIFY_MANAGED" },
-        subDomain: [
-          { prefix: "", branchName: "production" },
-          { prefix: "www", branchName: "production" },
-        ],
-      },
-    ],
   },
 ];
 
@@ -104,7 +70,7 @@ export class LiveAmplifyStack extends AwsStack {
     super(scope, id);
     const lifecycle = { preventDestroy: true };
 
-    for (const { id, appId, branches = [], domains = [], ...config } of APPS) {
+    for (const { id, appId, branches = [], ...config } of APPS) {
       const { region } = config;
       const suffix = region ? `@${region}` : "";
       const app = new AmplifyApp(this, id, { ...config, lifecycle });
@@ -118,14 +84,6 @@ export class LiveAmplifyStack extends AwsStack {
           region,
           lifecycle,
         }).importFrom(`${appId}/${branchName}${suffix}`);
-      }
-      for (const domain of domains) {
-        new AmplifyDomainAssociation(this, `${id}-domain`, {
-          ...domain,
-          appId: app.id,
-          region,
-          lifecycle,
-        }).importFrom(`${appId}/${domain.domainName}${suffix}`);
       }
     }
   }
