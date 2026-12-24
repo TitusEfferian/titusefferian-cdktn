@@ -3,7 +3,7 @@ import { Construct } from "constructs";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 
 export const ACCOUNT = "588497192517";
-const REGION = "ap-northeast-1";
+export const REGION = "ap-northeast-1";
 export const STATE_BUCKET = `titusefferian-tfstate-${ACCOUNT}`;
 
 export class AwsStack extends TerraformStack {
