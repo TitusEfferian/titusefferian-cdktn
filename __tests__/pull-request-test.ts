@@ -28,9 +28,8 @@ let statusForSaving: number;
 const server = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
-  const { pathname, searchParams } = new URL(request.url ?? "", "http://localhost");
+  const { pathname } = new URL(request.url ?? "", "http://localhost");
   const route = `${request.method} ${pathname.replace("/repos/owner/repo/", "")}`;
-  const page = Number(searchParams.get("page"));
   const { authorization, "x-github-api-version": version } = request.headers;
 
   const reply = (status: number, json: unknown) =>
@@ -41,7 +40,7 @@ const server = createServer(async (request, response) => {
   } else if (route === "GET commits/abc/pulls") {
     reply(200, pulls);
   } else if (route === "GET issues/7/comments") {
-    reply(200, comments.slice((page - 1) * 100, page * 100));
+    reply(200, comments);
   } else {
     saved.push({ request: route, body: JSON.parse(body).body });
     reply(statusForSaving, { html_url: COMMENT_URL });
@@ -116,45 +115,23 @@ describe("check-merged", () => {
 });
 
 describe("comment", () => {
-  const BOT = "github-actions[bot]";
-  const commentBy = (login: string, id: number, body: string) => ({ id, user: { login }, body });
   const writeResult = () => {
     mkdirSync(join(folder, "result"));
     writeFileSync(join(folder, "result", "result.md"), "### ✅ Terraform plan\n");
   };
 
-  it.each<[string, FakeComment[], string]>([
-    ["creates a comment if there is none", [], "POST issues/7/comments"],
-    [
-      "updates the first comment of the same kind",
-      [
-        commentBy(BOT, 1, "<!-- infra-deploy -->\nold"),
-        commentBy(BOT, 2, "<!-- infra-plan -->\nold"),
-        commentBy(BOT, 3, "<!-- infra-plan -->\nold"),
-      ],
-      "PATCH issues/comments/2",
-    ],
-    [
-      "leaves someone else's comment alone, even with the marker",
-      [commentBy("owner", 1, "<!-- infra-plan -->\nold")],
-      "POST issues/7/comments",
-    ],
-    [
-      "finds its comment on the second page",
-      [
-        ...Array.from({ length: 100 }, (_, index) => commentBy("owner", index, "Nice!")),
-        commentBy(BOT, 100, "<!-- infra-plan -->\nold"),
-      ],
-      "PATCH issues/comments/100",
-    ],
-  ])("%s", async (_name, existing, request) => {
+  it("posts a new comment and leaves the bot's earlier one alone", async () => {
     writeResult();
-    comments = existing;
+    comments = [
+      { id: 1, user: { login: "github-actions[bot]" }, body: "<!-- infra-plan -->\nold" },
+    ];
 
     const { exitCode, stdout } = await runScript("comment");
     expect(exitCode).toBe(0);
     expect(stdout).toBe(`${COMMENT_URL}\n`);
-    expect(saved).toEqual([{ request, body: "<!-- infra-plan -->\n### ✅ Terraform plan\n" }]);
+    expect(saved).toEqual([
+      { request: "POST issues/7/comments", body: "### ✅ Terraform plan\n" },
+    ]);
   });
 
   it.each([
@@ -162,8 +139,7 @@ describe("comment", () => {
     ["success", "⚠️ The deploy run worked, but its result got lost"],
   ])("explains a missing result after a %s", async (RESULT, title) => {
     await runScript("comment", { KIND: "deploy", RESULT });
-    expect(saved[0].body).toBe(`<!-- infra-deploy -->
-### ${title}
+    expect(saved[0].body).toBe(`### ${title}
 
 Commit abc · [See the run](https://github.com/owner/repo/actions/runs/1/attempts/2) for the details.
 `);

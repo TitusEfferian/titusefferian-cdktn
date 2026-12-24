@@ -8,10 +8,7 @@ interface PullRequest {
 }
 
 interface Comment {
-  id: number;
   html_url: string;
-  user: { login: string } | null;
-  body: string;
 }
 
 function env(name: string): string {
@@ -63,28 +60,10 @@ function readResult(): string {
   return `### ${title}\n\nCommit ${env("COMMIT")} · [See the run](${runUrl()}) for the details.\n`;
 }
 
-async function findComment(marker: string): Promise<Comment | undefined> {
-  for (let page = 1; ; page++) {
-    const path = `issues/${env("PR")}/comments?per_page=100&page=${page}`;
-    const comments = await callGitHub<Comment[]>("GET", path);
-    if (comments.length === 0) return undefined;
-
-    const found = comments.find(
-      ({ user, body }) => user?.login === "github-actions[bot]" && body.startsWith(marker),
-    );
-    if (found) return found;
-  }
-}
-
 async function comment(): Promise<void> {
-  const marker = `<!-- infra-${env("KIND")} -->`;
-  const body = `${marker}\n${readResult()}`;
-
-  const existing = await findComment(marker);
-  const saved = existing
-    ? await callGitHub<Comment>("PATCH", `issues/comments/${existing.id}`, { body })
-    : await callGitHub<Comment>("POST", `issues/${env("PR")}/comments`, { body });
-  console.log(saved.html_url);
+  const path = `issues/${env("PR")}/comments`;
+  const { html_url } = await callGitHub<Comment>("POST", path, { body: readResult() });
+  console.log(html_url);
 }
 
 async function main(command: string | undefined): Promise<void> {
