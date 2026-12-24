@@ -19,7 +19,6 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 26, cache: npm }
-      # Has to come before npm ci and the AWS login.
       - name: Stop if this commit didn't come from a merged PR
         id: merged
         if: github.event_name == 'push'
