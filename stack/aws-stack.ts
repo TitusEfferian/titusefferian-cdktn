@@ -2,7 +2,7 @@ import { S3Backend, TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 
-const ACCOUNT = "588497192517";
+export const ACCOUNT = "588497192517";
 const REGION = "ap-northeast-1";
 export const STATE_BUCKET = `titusefferian-tfstate-${ACCOUNT}`;
 
