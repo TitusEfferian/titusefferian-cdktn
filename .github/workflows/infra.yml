@@ -70,7 +70,7 @@ jobs:
         with:
           artifact-ids: ${{ needs.infra.outputs.artifact }}
           path: ${{ runner.temp }}/result
-      - name: Create or update the comment
+      - name: Post the comment
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
