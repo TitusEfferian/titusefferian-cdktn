@@ -8,8 +8,6 @@ import { ACCOUNT, AwsStack } from "./aws-stack";
 const INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
 const USER_ID = "47147ae8-6011-7037-1beb-8028a3d30990";
 
-// Left out on purpose, as they return a credential or a URL that can trigger changes: amplify:GetWebHook,
-// amplify:ListWebHooks, amplifybackend:GetToken, amplifygen3:GetApiKey and amplifygen3:GetSourceUpload.
 const AMPLIFY_READ_POLICY = {
   Version: "2012-10-17",
   Statement: [
