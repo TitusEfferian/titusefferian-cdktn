@@ -1,12 +1,17 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import {
   appliedChanges,
   deployReport,
+  describeChanges,
   errorExcerpt,
+  failedResources,
   isLive,
+  isPrivate,
   planReport,
+  safeLine,
   summarizeChanges,
   type DeployResult,
   type PlanResult,
@@ -30,9 +35,10 @@ function cdktn(args: string): Promise<{ ok: boolean; log: string }> {
 
     let log = "";
     child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => {
-      process.stdout.write(chunk);
-      log += chunk;
+    child.stdout.on("data", (chunk: string) => (log += chunk));
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      const safe = safeLine(line);
+      if (safe) console.log(safe);
     });
     child.on("error", reject);
     child.on("close", (exitCode) => resolve({ ok: exitCode === 0, log }));
@@ -40,10 +46,10 @@ function cdktn(args: string): Promise<{ ok: boolean; log: string }> {
 }
 
 function terraformShow(stack: string, format: "-no-color" | "-json"): string {
-  return execFileSync("terraform", [`-chdir=${STACKS_FOLDER}/${stack}`, "show", format, "plan"], {
+  return execSync(`terraform -chdir="${STACKS_FOLDER}/${stack}" show ${format} plan`, {
     encoding: "utf8",
     maxBuffer: Infinity,
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", "ignore"], // Its errors can contain values too.
   });
 }
 
@@ -62,18 +68,22 @@ function runUrl(): string {
   return `${repo}/actions/runs/${env("GITHUB_RUN_ID")}/attempts/${env("GITHUB_RUN_ATTEMPT")}`;
 }
 
+function publicError(stacks: string[], log: string): string {
+  return stacks.some(isPrivate) ? failedResources(log) : errorExcerpt(log);
+}
+
 async function planStack(stack: string): Promise<PlanResult> {
   const { ok, log } = await cdktn(`diff "${stack}" --skip-synth`);
   if (ok) {
     try {
-      const text = terraformShow(stack, "-no-color");
       const json: TerraformPlan = JSON.parse(terraformShow(stack, "-json"));
+      const text = isPrivate(stack) ? describeChanges(json) : terraformShow(stack, "-no-color");
       return { status: "planned", stack, changes: summarizeChanges(json), plan: text };
     } catch {
       console.error(`Could not read the plan of ${stack}.`);
     }
   }
-  return { status: "failed", stack, error: errorExcerpt(log) };
+  return { status: "failed", stack, error: publicError([stack], log) };
 }
 
 async function plan(run: Run): Promise<Outcome> {
@@ -90,15 +100,16 @@ async function plan(run: Run): Promise<Outcome> {
 async function deploy(run: Run): Promise<Outcome> {
   const { ok, log } = await cdktn('deploy "live-*" --auto-approve');
 
-  const results = stackNames()
-    .filter(isLive)
-    .map((stack): DeployResult => {
-      const changes = appliedChanges(log, stack);
-      if (changes) return { status: "deployed", stack, changes };
-      if (ok) return { status: "deployed", stack, changes: "See the run" };
-      return { status: "unfinished", stack };
-    });
-  return { ok, markdown: deployReport(run, results, ok ? undefined : errorExcerpt(log)) };
+  const stacks = stackNames().filter(isLive);
+  const results = stacks.map((stack): DeployResult => {
+    const changes = appliedChanges(log, stack);
+    if (changes) return { status: "deployed", stack, changes };
+    if (ok) return { status: "deployed", stack, changes: "See the run" };
+    return { status: "unfinished", stack };
+  });
+  // All stacks share one log, so an error can't be tied to one of them for sure.
+  const error = ok ? undefined : publicError(stacks, log);
+  return { ok, markdown: deployReport(run, results, error) };
 }
 
 async function main(command: string | undefined): Promise<void> {

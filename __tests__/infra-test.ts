@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 
 const TSX = require.resolve("tsx/cli");
 const INFRA = join(__dirname, "..", "ci", "infra.ts");
@@ -18,30 +18,32 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
-/** Puts a fake cdktn where npx looks first. It notes its arguments, then runs the given code. */
-function fakeCdktn(code: string): void {
+/** Puts a fake command where npx and the shell look first. */
+function fakeCommand(name: string, code: string): void {
   const bin = join(folder, "node_modules", ".bin");
-  const script = join(bin, "cdktn");
+  const script = join(bin, name);
   mkdirSync(bin, { recursive: true });
-  writeFileSync(
-    script,
-    `#!/usr/bin/env node
-require("node:fs").appendFileSync("calls.txt", process.argv.slice(2).join(" ") + "\\n");
-${code}`,
-    { mode: 0o755 },
-  );
+  writeFileSync(script, `#!/usr/bin/env node\n${code}`, { mode: 0o755 });
   writeFileSync(`${script}.cmd`, `@node "${script}" %*\r\n`); // What Windows runs instead.
+}
+
+/** A cdktn that notes its arguments, then runs the given code. */
+function fakeCdktn(code: string): void {
+  const note = `require("node:fs").appendFileSync("calls.txt", process.argv.slice(2).join(" ") + "\\n");`;
+  fakeCommand("cdktn", `${note}\n${code}`);
 }
 
 function runInfra(command: string, stacks: string[]) {
   for (const stack of stacks) {
     mkdirSync(join(folder, "cdktf.out", "stacks", stack), { recursive: true });
   }
-  const { status, stdout } = spawnSync(process.execPath, [TSX, INFRA, command], {
+  const path = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  const { status, stdout, stderr } = spawnSync(process.execPath, [TSX, INFRA, command], {
     cwd: folder,
     encoding: "utf8",
     env: {
       ...process.env,
+      [path]: join(folder, "node_modules", ".bin") + delimiter + process.env[path],
       RUNNER_TEMP: folder,
       COMMIT: "bac7c1ecd9dc42565e3de6216b460c2c6ac4955a",
       GITHUB_SERVER_URL: "https://github.com",
@@ -53,6 +55,7 @@ function runInfra(command: string, stacks: string[]) {
   return {
     exitCode: status,
     stdout,
+    stderr,
     calls: readFileSync(join(folder, "calls.txt"), "utf8"),
     result: readFileSync(join(folder, "result.md"), "utf8"),
   };
@@ -79,7 +82,12 @@ No outputs found.
 
     expect(calls).toBe("deploy live-* --auto-approve\n");
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(log);
+    // The IDs and other lines are left out.
+    expect(stdout).toBe(`live-account  aws_ebs_encryption_by_default.ebs-encryption: Destroying...
+live-account  aws_sqs_queue.hello-world (hello-world): Creating...
+live-account  aws_ebs_encryption_by_default.ebs-encryption: Destruction complete after 1s
+live-account  Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+`);
     expect(result).toBe(`### ✅ Deployed
 
 ${commitLine}
@@ -104,7 +112,7 @@ process.exitCode = 1;
     const { exitCode, stdout, result } = runInfra("deploy", ["live-a", "live-b"]);
 
     expect(exitCode).toBe(1);
-    expect(stdout).toContain("Invoking Terraform CLI failed with exit code 1\ncdktn-cli: 0.25.3\n");
+    expect(stdout).toBe("live-a  Apply complete! Resources: 1 added, 0 changed, 0 destroyed.\n");
     expect(result).toBe(`### ❌ Deploy failed
 
 ${commitLine}
@@ -151,5 +159,130 @@ ${commitLine}
 `);
     expect(result).toContain("\nbackbone  Error: no access\n");
     expect(result).toContain("\nlive-account  Error: no access\n");
+  });
+});
+
+describe("live-amplify, whose values can be sensitive", () => {
+  const SECRET = "s3cr3t-m4rk3r";
+  // Some lines look like the ones that may be shown.
+  const template = `
+      + template_body = <<-EOT
+            ClientSecret: ${SECRET}
+            Plan: ${SECRET}
+            No changes. ${SECRET}
+            Apply complete! Resources: ${SECRET}
+            Apply complete! Resources: 1 ${SECRET}, 0 added, 0 changed, 0 destroyed.
+            aws_s3_bucket.files: Importing... ${SECRET}
+            ${SECRET} aws_s3_bucket.files: Importing...
+aws_s3_bucket.files: ${SECRET}
+Error: ${SECRET}
+        EOT
+      + environment { variables = { KEY = "${SECRET}" } }
+Changes to Outputs:
+  + output = "${SECRET}"`;
+  const error = `${template}
+live-amplify  Error: updating the stack: ${SECRET}
+  with aws_cloudformation_stack.backend (backend),
+  on cdk.tf.json line 1, in resource.aws_cloudformation_stack.backend:
+  ${SECRET}`;
+  const print = (text: string) =>
+    `console.log(${JSON.stringify(text)}); console.error(${JSON.stringify(SECRET)});`;
+
+  function expectNoSecret(...outputs: string[]): void {
+    for (const output of outputs) expect(output).not.toContain(SECRET);
+  }
+
+  it("shows only names in the plan, and still the whole plan of other stacks", () => {
+    const before = { name: "backend", template_body: SECRET, force_destroy: false };
+    const change = { actions: ["no-op"], importing: { id: SECRET }, before, after: before };
+    const plan = {
+      output_changes: { output: { actions: ["create"], after: SECRET } },
+      resource_changes: [
+        { address: "aws_cloudformation_stack.backend", mode: "managed", change },
+        {
+          address: "aws_s3_bucket.files",
+          mode: "managed",
+          change: { ...change, actions: ["update"], after: { ...before, force_destroy: true } },
+        },
+      ],
+    };
+    fakeCdktn(print(`${template}\nPlan: 2 to import, 0 to add, 1 to change, 0 to destroy.`));
+    fakeCommand(
+      "terraform",
+      `const [folder, , format] = process.argv.slice(2);
+console.error(${JSON.stringify(SECRET)});
+if (format === "-json") console.log(${JSON.stringify(JSON.stringify(plan))});
+else console.log(folder.endsWith("live-amplify") ? ${JSON.stringify(template)} : "The whole plan");`,
+    );
+
+    const { exitCode, stdout, stderr, result } = runInfra("plan", ["live-amplify", "live-dns"]);
+
+    expect(exitCode).toBe(0);
+    expectNoSecret(stdout, stderr, result);
+    expect(stdout).toBe("Plan: 2 to import, 0 to add, 1 to change, 0 to destroy.\n".repeat(2));
+    expect(result).toContain("| `live-amplify` | ✅ Planned | 2 to import, 1 to change |");
+    expect(result).toContain(`
+\`\`\`
+Only names are shown, because the values can be sensitive.
+
+aws_cloudformation_stack.backend: import
+aws_s3_bucket.files: import and update force_destroy
+\`\`\`
+`);
+    expect(result).toContain("\nThe whole plan\n");
+  });
+
+  it.each(["plan", "deploy"])("names only the resource when the %s fails", (command) => {
+    fakeCdktn(`${print(error)} process.exitCode = 1;`);
+
+    const { exitCode, stdout, stderr, result } = runInfra(command, ["live-amplify"]);
+
+    expect(exitCode).toBe(1);
+    expectNoSecret(stdout, stderr, result);
+    expect(stdout).toBe("");
+    expect(result).toContain(`
+\`\`\`
+The error text is left out, because it can be sensitive.
+aws_cloudformation_stack.backend
+\`\`\`
+`);
+  });
+
+  it("shows no text when terraform can't show the plan", () => {
+    fakeCdktn(print(template));
+    fakeCommand("terraform", `${print(template)} process.exitCode = 1;`);
+
+    const { exitCode, stdout, stderr, result } = runInfra("plan", ["live-amplify"]);
+
+    expect(exitCode).toBe(1);
+    expectNoSecret(stdout, stderr, result);
+    expect(result).toContain("| `live-amplify` | ❌ Plan failed |");
+  });
+
+  it("shows no values while it deploys", () => {
+    fakeCdktn(
+      print(`live-amplify  aws_s3_bucket.files (files): Importing... [id=${SECRET}]
+aws_s3_bucket.files (files): Import complete [id=${SECRET}]
+aws_s3_bucket.files (files): Modifying... [id=${SECRET}]
+aws_s3_bucket.files (files): Still modifying... [id=${SECRET}, 00m10s elapsed]
+aws_s3_bucket.files (files): Modifications complete after 11s [id=${SECRET}]
+${template}
+Apply complete! Resources: 1 imported, 0 added, 1 changed, 0 destroyed.
+Outputs:
+output = "${SECRET}"`),
+    );
+
+    const { exitCode, stdout, stderr, result } = runInfra("deploy", ["live-amplify"]);
+
+    expect(exitCode).toBe(0);
+    expectNoSecret(stdout, stderr, result);
+    expect(stdout).toBe(`live-amplify  aws_s3_bucket.files (files): Importing...
+aws_s3_bucket.files (files): Import complete
+aws_s3_bucket.files (files): Modifying...
+aws_s3_bucket.files (files): Still modifying...
+aws_s3_bucket.files (files): Modifications complete after 11s
+Apply complete! Resources: 1 imported, 0 added, 1 changed, 0 destroyed.
+`);
+    expect(result).toContain("✅ Deployed | 1 imported, 0 added, 1 changed, 0 destroyed |");
   });
 });
