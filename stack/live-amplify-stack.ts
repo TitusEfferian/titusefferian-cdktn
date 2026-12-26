@@ -2,6 +2,7 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
+import { addLawyerAiBackend } from "./lawyer-ai-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
@@ -32,7 +33,6 @@ const APPS: LiveApp[] = [
     region: SINGAPORE,
     platform: "WEB_COMPUTE",
     repository: `${GITHUB}/lawyer-ai`,
-    iamServiceRoleArn: `${ROLE}-3b062a82-d0fc-40a6-9ef8-849cf3a6d77c`,
     customRule: SPA_RULE,
     branches: [{ branchName: "master", stage: "PRODUCTION", framework: "Next.js - SSR" }],
   },
@@ -59,5 +59,6 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
+    addLawyerAiBackend(this);
   }
 }
