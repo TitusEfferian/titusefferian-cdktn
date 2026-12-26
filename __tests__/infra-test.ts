@@ -80,7 +80,7 @@ No outputs found.
 
     const { exitCode, stdout, calls, result } = runInfra("deploy", ["backbone", "live-account"]);
 
-    expect(calls).toBe("deploy live-* --auto-approve\n");
+    expect(calls).toBe("deploy live-* eks --auto-approve\n");
     expect(exitCode).toBe(0);
     // The IDs and other lines are left out.
     expect(stdout).toBe(`live-account  aws_ebs_encryption_by_default.ebs-encryption: Destroying...
@@ -95,6 +95,23 @@ ${commitLine}
 | Stack | Result | Changes |
 | --- | --- | --- |
 | \`live-account\` | ✅ Deployed | 1 added, 0 changed, 1 destroyed |
+`);
+  });
+
+  it("deploys eks too, and keeps its counts apart from the other stacks'", () => {
+    fakeCdktn(`
+console.log("live-dns  Apply complete! Resources: 0 added, 0 changed, 0 destroyed.");
+console.log("eks  module.eks.aws_eks_cluster.this[0]: Destroying... [id=playground]");
+console.log("eks  Apply complete! Resources: 0 added, 0 changed, 26 destroyed.");
+`);
+
+    const { stdout, result } = runInfra("deploy", ["backbone", "eks", "live-dns"]);
+
+    expect(stdout).toContain("eks  module.eks.aws_eks_cluster.this[0]: Destroying...\n");
+    expect(result).toContain(`
+| --- | --- | --- |
+| \`eks\` | ✅ Deployed | 0 added, 0 changed, 26 destroyed |
+| \`live-dns\` | ✅ Deployed | 0 added, 0 changed, 0 destroyed |
 `);
   });
 

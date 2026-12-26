@@ -24,6 +24,16 @@
       "name": "iam-read-only-policy",
       "source": "terraform-aws-modules/iam/aws//modules/iam-read-only-policy",
       "version": "6.12.0"
+    },
+    {
+      "name": "vpc",
+      "source": "terraform-aws-modules/vpc/aws",
+      "version": "6.9.0"
+    },
+    {
+      "name": "eks",
+      "source": "terraform-aws-modules/eks/aws",
+      "version": "21.31.0"
     }
   ],
   "context": {
