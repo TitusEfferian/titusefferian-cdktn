@@ -2,7 +2,6 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
-import { addHeadlessAmplifyBackend } from "./headless-amplify-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
@@ -17,16 +16,6 @@ const SPA_RULE = [{ source: "/<*>", target: "/index.html", status: "404-200" }];
 const AL2_IMAGE = { _CUSTOM_IMAGE: "amplify:al2" };
 
 const APPS: LiveApp[] = [
-  {
-    id: "headless-amplify",
-    appId: "d18f52ufthy26x",
-    name: "headless-amplify",
-    repository: `${GITHUB}/headless-amplify`,
-    // iamServiceRoleArn is set in headless-amplify-backend.ts.
-    cacheConfig: { type: "AMPLIFY_MANAGED_NO_COOKIES" },
-    customRule: SPA_RULE,
-    branches: [{ branchName: "main", stage: "PRODUCTION", framework: "Web" }],
-  },
   {
     id: "testing-federate-gen-2",
     appId: "d302uycf4eux83",
@@ -87,6 +76,5 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
-    addHeadlessAmplifyBackend(this);
   }
 }
