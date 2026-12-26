@@ -36,3 +36,26 @@ prior CDKTF knowledge.
 - `npm run test` (tests live in `__tests__/`): run unit tests
 
 The `help` file lists every command for this project.
+
+## Turning the EKS cluster on and deleting it
+
+Two switches in `config/toggles.ts` control the `eks` stack. A change takes effect when its PR is merged,
+because CI deploys it.
+
+- Turn it on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane logs,
+  set only `EKS_ENABLED`.
+- Delete it in two PRs. The owner approves each step by merging it:
+  1. If workloads ran on the cluster, first delete their LoadBalancer Services, Ingresses and
+     PersistentVolumeClaims with kubectl, because Terraform does not know about them. Then set `EKS_ENABLED`
+     to `false`. This destroys the cluster and its network. The log group `/aws/eks/playground/cluster` stays.
+  2. When that deploy has finished, set `EKS_LOGS_ENABLED` to `false`. This deletes the log group and its logs.
+- Never do both steps in one PR. EKS can send logs for minutes after the cluster is gone. If the log group is
+  already deleted, EKS creates it again, and turning the cluster on fails the next time.
+- If logs were already off, step 1 deletes the log group too, and step 2 is not needed.
+
+The deletion depends on two things in the code:
+
+- `main.ts` always creates the `eks` stack, even with both switches off. CI only deploys stacks that exist, so
+  it would never destroy a skipped one.
+- In `stack/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
+  the log group before the cluster and delete it after.

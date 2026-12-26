@@ -16,10 +16,8 @@ interface EksOptions {
 export class EksStack extends AwsStack {
   constructor(scope: Construct, id: string, { enabled, logs }: EksOptions) {
     super(scope, id);
-    // Not in main.ts: CI only deploys stacks that exist, so it would never destroy a skipped one.
     if (!enabled && !logs) return;
 
-    // Outlives the cluster on purpose: config/toggles.ts says how to clean up.
     const logGroup = new CloudwatchLogGroup(this, "logs", {
       name: `/aws/eks/${NAME}/cluster`,
       retentionInDays: 1,
@@ -27,7 +25,6 @@ export class EksStack extends AwsStack {
     });
     if (!enabled) return;
 
-    // Public subnets, because a NAT gateway costs money even when idle.
     const vpc = new Vpc(this, "vpc", {
       name: NAME,
       azs: [`${REGION}a`, `${REGION}c`],
@@ -36,13 +33,11 @@ export class EksStack extends AwsStack {
       publicSubnetTags: { "kubernetes.io/role/elb": "1" },
     });
     new Eks(this, "eks", {
-      // From the log group, not NAME: this link makes Terraform create it first and delete it last.
       name: Fn.lookup(logGroup.tags, "cluster"),
       subnetIds: Token.asList(vpc.publicSubnetsOutput),
       endpointPublicAccess: true,
       computeConfig: { enabled: true, node_pools: ["general-purpose"] },
       upgradePolicy: { support_type: "STANDARD" },
-      // CI creates the cluster, so without this the owner has no access to it.
       accessEntries: {
         owner: {
           principal_arn: OWNER_ROLE,
@@ -54,7 +49,7 @@ export class EksStack extends AwsStack {
           },
         },
       },
-      encryptionConfig: null, // Without the null, the module creates a KMS key.
+      encryptionConfig: null,
       enabledLogTypes: logs ? ["api", "audit", "authenticator"] : [],
       createCloudwatchLogGroup: false,
       enableIrsa: false,
