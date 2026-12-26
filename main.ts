@@ -7,7 +7,7 @@ import { LiveEksStack } from "./stack/live-eks-stack";
 import { LiveSsoStack } from "./stack/live-sso-stack";
 
 // On the next merge, true creates the EKS cluster and its network, and false destroys them.
-const EKS_ENABLED = true;
+const EKS_ENABLED = false;
 
 const app = new App();
 new BackboneStack(app, "backbone");
