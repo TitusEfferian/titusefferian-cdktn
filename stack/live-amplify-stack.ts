@@ -2,6 +2,7 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
+import { addDaftarCalonLegislatifBackend } from "./daftar-calon-legislatif-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
@@ -76,5 +77,6 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
+    addDaftarCalonLegislatifBackend(this);
   }
 }
