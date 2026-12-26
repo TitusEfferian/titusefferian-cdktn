@@ -4,10 +4,9 @@ const WRAPPER_BYTES = 500;
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
 const PRIVATE_STACKS = ["live-amplify"];
 
-const CI_STACK = "(?:eks|nginx|live-[a-z0-9-]+)";
+const CI_STACK = "(?:eks|live-[a-z0-9-]+)";
 
-const TYPE = "(?:aws|kubernetes)_[a-z0-9_]+";
-const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*${TYPE}\.[\w-]+(?:\[\d+\])?`;
+const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*aws_[a-z0-9_]+\.[\w-]+(?:\[\d+\])?`;
 const RESOURCE = String.raw`(${ADDRESS})(?: \([\w-]+\))?`; // cdktn adds the construct's name.
 const APPLIED = String.raw`\d+ (?:imported|added)(?:, \d+ (?:added|changed|destroyed))*`;
 const SAFE_LINES = [

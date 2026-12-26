@@ -4,7 +4,6 @@ import "cdktn/lib/testing/adapters/jest"; // Load types for expect matchers
 // import { Testing } from "cdktn";
 
 const mockEksStack = jest.fn();
-const mockNginxStack = jest.fn();
 jest.mock("cdktn", () => ({ App: jest.fn(() => ({ synth: jest.fn() })) }));
 jest.mock("../stack/backbone-stack", () => ({ BackboneStack: jest.fn() }));
 jest.mock("../stack/eks-stack", () => ({ EksStack: mockEksStack }));
@@ -12,40 +11,23 @@ jest.mock("../stack/live-account-stack", () => ({ LiveAccountStack: jest.fn() })
 jest.mock("../stack/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn() }));
 jest.mock("../stack/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
 jest.mock("../stack/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
-jest.mock("../stack/nginx-stack", () => ({ NginxStack: mockNginxStack }));
 
 describe("My CDKTN Application", () => {
   // The tests below are example tests, you can find more information at
   // https://cdktn.io/docs/test/unit-tests
   it.todo("should be tested");
 
-  // If two were swapped, turning the cluster off could leave it running.
-  // Every combination but nginx without a cluster, which NginxStack refuses.
+  // If the two were swapped, turning the cluster off would leave it running.
   it.each([
-    [true, true, true],
-    [true, true, false],
-    [true, false, true],
-    [true, false, false],
-    [false, true, false],
-    [false, false, false],
-  ])(
-    "creates the EKS and nginx stacks, EKS_ENABLED = %s, EKS_LOGS_ENABLED = %s, NGINX_ENABLED = %s",
-    (cluster, logs, nginx) => {
-      jest.doMock("../config/toggles", () => ({
-        EKS_ENABLED: cluster,
-        EKS_LOGS_ENABLED: logs,
-        NGINX_ENABLED: nginx,
-      }));
-      jest.isolateModules(() => require("../main"));
-      expect(mockEksStack.mock.calls).toEqual([
-        [expect.anything(), "eks", { enabled: cluster, logs }],
-      ]);
-      const [eks] = mockEksStack.mock.instances;
-      expect(mockNginxStack.mock.calls).toEqual([
-        [expect.anything(), "nginx", { eks, clusterEnabled: cluster, enabled: nginx }],
-      ]);
-    },
-  );
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])("creates the EKS stack, EKS_ENABLED = %s, EKS_LOGS_ENABLED = %s", (enabled, logs) => {
+    jest.doMock("../config/toggles", () => ({ EKS_ENABLED: enabled, EKS_LOGS_ENABLED: logs }));
+    jest.isolateModules(() => require("../main"));
+    expect(mockEksStack.mock.calls).toEqual([[expect.anything(), "eks", { enabled, logs }]]);
+  });
 
   // // All Unit tests test the synthesised terraform code, it does not create real-world resources
   // describe("Unit testing using assertions", () => {
