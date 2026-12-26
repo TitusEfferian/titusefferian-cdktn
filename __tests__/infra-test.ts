@@ -102,14 +102,12 @@ ${commitLine}
     fakeCdktn(`
 console.log("live-dns  Apply complete! Resources: 0 added, 0 changed, 0 destroyed.");
 console.log("eks  module.eks.aws_eks_cluster.this[0]: Destroying... [id=playground]");
-console.log("eks  time_sleep.last-logs (last-logs): Still destroying... [id=2026-12-26T06:06:37Z, 04m50s elapsed]");
 console.log("eks  Apply complete! Resources: 0 added, 0 changed, 26 destroyed.");
 `);
 
     const { stdout, result } = runInfra("deploy", ["backbone", "eks", "live-dns"]);
 
     expect(stdout).toContain("eks  module.eks.aws_eks_cluster.this[0]: Destroying...\n");
-    expect(stdout).toContain("eks  time_sleep.last-logs (last-logs): Still destroying...\n");
     expect(result).toContain(`
 | --- | --- | --- |
 | \`eks\` | ✅ Deployed | 0 added, 0 changed, 26 destroyed |

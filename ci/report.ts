@@ -6,7 +6,7 @@ const PRIVATE_STACKS = ["live-amplify"];
 
 const CI_STACK = "(?:eks|live-[a-z0-9-]+)"; // Merging deploys these, see infra.ts.
 
-const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*(?:aws_[a-z0-9_]+|time_sleep)\.[\w-]+(?:\[\d+\])?`;
+const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*aws_[a-z0-9_]+\.[\w-]+(?:\[\d+\])?`;
 const RESOURCE = String.raw`(${ADDRESS})(?: \([\w-]+\))?`; // cdktn adds the construct's name.
 const APPLIED = String.raw`\d+ (?:imported|added)(?:, \d+ (?:added|changed|destroyed))*`;
 const SAFE_LINES = [

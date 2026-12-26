@@ -1,8 +1,6 @@
 import { Fn, Token } from "cdktn";
 import { Construct } from "constructs";
 import { CloudwatchLogGroup } from "@cdktn/provider-aws/lib/cloudwatch-log-group";
-import { TimeProvider } from "@cdktn/provider-time/lib/provider";
-import { Sleep } from "@cdktn/provider-time/lib/sleep";
 import { Eks } from "../.gen/modules/eks";
 import { Vpc } from "../.gen/modules/vpc";
 import { ACCOUNT, AwsStack, REGION } from "./aws-stack";
@@ -19,6 +17,14 @@ export class EksStack extends AwsStack {
   constructor(scope: Construct, id: string, { enabled, logs }: EksOptions) {
     super(scope, id);
     // Not in main.ts: CI only deploys stacks that exist, so it would never destroy a skipped one.
+    if (!enabled && !logs) return;
+
+    // Outlives the cluster on purpose: config/toggles.ts says how to clean up.
+    const logGroup = new CloudwatchLogGroup(this, "logs", {
+      name: `/aws/eks/${NAME}/cluster`,
+      retentionInDays: 1,
+      tags: { cluster: NAME },
+    });
     if (!enabled) return;
 
     // Public subnets, because a NAT gateway costs money even when idle.
@@ -29,21 +35,9 @@ export class EksStack extends AwsStack {
       mapPublicIpOnLaunch: true,
       publicSubnetTags: { "kubernetes.io/role/elb": "1" },
     });
-    const logGroup = new CloudwatchLogGroup(this, "logs", {
-      name: `/aws/eks/${NAME}/cluster`,
-      retentionInDays: 1,
-    });
-    new TimeProvider(this, "time");
-    // EKS can send logs for minutes after the cluster is gone. If the group is deleted by then, EKS
-    // creates it again, and the next create fails. So the group is only deleted after this wait.
-    const lastLogs = new Sleep(this, "last-logs", {
-      destroyDuration: "5m",
-      triggers: { cluster: NAME },
-      dependsOn: [logGroup],
-    });
     new Eks(this, "eks", {
-      // From the wait, not NAME: this link makes Terraform destroy the cluster before it waits.
-      name: Fn.lookup(lastLogs.triggers, "cluster"),
+      // From the log group, not NAME: this link makes Terraform create it first and delete it last.
+      name: Fn.lookup(logGroup.tags, "cluster"),
       subnetIds: Token.asList(vpc.publicSubnetsOutput),
       endpointPublicAccess: true,
       computeConfig: { enabled: true, node_pools: ["general-purpose"] },
