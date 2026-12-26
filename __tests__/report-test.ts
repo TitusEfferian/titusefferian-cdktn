@@ -2,6 +2,7 @@ import {
   appliedChanges,
   errorExcerpt,
   planReport,
+  safeLine,
   summarizeChanges,
   type PlanResult,
   type TerraformPlan,
@@ -58,6 +59,13 @@ describe("appliedChanges", () => {
     ["live-c", undefined],
   ])("%s", (stack, expected) => {
     expect(appliedChanges(log, stack)).toBe(expected);
+  });
+});
+
+describe("safeLine", () => {
+  it("shows that the log group is being deleted, without its ID", () => {
+    const line = "eks  aws_cloudwatch_log_group.logs (logs): Destroying...";
+    expect(safeLine(`${line} [id=/aws/eks/playground/cluster]`)).toBe(line);
   });
 });
 
