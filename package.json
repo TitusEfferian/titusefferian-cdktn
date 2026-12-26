@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@cdktn/provider-aws": "27.0.0",
+    "@cdktn/provider-kubernetes": "18.1.1",
     "cdktn": "^0.25.3",
     "constructs": "^10.8.1"
   },

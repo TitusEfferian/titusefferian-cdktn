@@ -80,7 +80,7 @@ No outputs found.
 
     const { exitCode, stdout, calls, result } = runInfra("deploy", ["backbone", "live-account"]);
 
-    expect(calls).toBe("deploy live-* eks --auto-approve\n");
+    expect(calls).toBe("deploy live-* eks nginx --auto-approve\n");
     expect(exitCode).toBe(0);
     // The IDs and other lines are left out.
     expect(stdout).toBe(`live-account  aws_ebs_encryption_by_default.ebs-encryption: Destroying...
@@ -112,6 +112,30 @@ console.log("eks  Apply complete! Resources: 0 added, 0 changed, 26 destroyed.")
 | --- | --- | --- |
 | \`eks\` | ✅ Deployed | 0 added, 0 changed, 26 destroyed |
 | \`live-dns\` | ✅ Deployed | 0 added, 0 changed, 0 destroyed |
+`);
+  });
+
+  it("deploys nginx too: shows its progress without IDs, and keeps its counts apart", () => {
+    fakeCdktn(`
+console.log("eks  Apply complete! Resources: 4 added, 0 changed, 0 destroyed.");
+console.log("nginx  kubernetes_ingress_v1.ingress (ingress): Creating...");
+console.log("kubernetes_ingress_v1.ingress (ingress): Still creating... [00m10s elapsed]");
+console.log("kubernetes_ingress_v1.ingress (ingress): Creation complete after 2m1s [id=nginx/nginx]");
+console.log("Apply complete! Resources: 9 added, 0 changed, 0 destroyed.");
+`);
+
+    const { stdout, result } = runInfra("deploy", ["backbone", "eks", "nginx"]);
+
+    expect(stdout).toBe(`eks  Apply complete! Resources: 4 added, 0 changed, 0 destroyed.
+nginx  kubernetes_ingress_v1.ingress (ingress): Creating...
+kubernetes_ingress_v1.ingress (ingress): Still creating...
+kubernetes_ingress_v1.ingress (ingress): Creation complete after 2m1s
+Apply complete! Resources: 9 added, 0 changed, 0 destroyed.
+`);
+    expect(result).toContain(`
+| --- | --- | --- |
+| \`eks\` | ✅ Deployed | 4 added, 0 changed, 0 destroyed |
+| \`nginx\` | ✅ Deployed | 9 added, 0 changed, 0 destroyed |
 `);
   });
 
