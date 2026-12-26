@@ -16,6 +16,7 @@ const PREVIEW_ROLE = "AmplifyGen3Execution-headless-amplify-preview-1027";
 const PRODUCTION_ROLE = "AmplifyGen3Execution-headless-amplify-production-e8b4";
 const DEPLOY_ACCESS = "arn:aws:iam::aws:policy/service-role/AmplifyBackendDeployFullAccess";
 const POWER_USER = "arn:aws:iam::aws:policy/PowerUserAccess";
+const GEN3_POLICY = "arn:aws:iam::aws:policy/service-role/AmplifyGen3ServiceRolePolicy";
 
 describe("LiveAmplifyStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
@@ -137,6 +138,12 @@ describe("LiveAmplifyStack", () => {
           assume_role_policy: placeholder,
           ...frozen,
         },
+        "amplify-gen3-service-role": {
+          name: "AmplifyGen3ServiceRole",
+          path: "/service-role/",
+          assume_role_policy: placeholder,
+          ...frozen,
+        },
       },
       aws_iam_policy: {
         "headless-amplify-logging-policy": {
@@ -163,6 +170,7 @@ describe("LiveAmplifyStack", () => {
           "headless-amplify-gen3-production",
           POWER_USER,
         ),
+        "amplify-gen3-service-role-policy": attachment("amplify-gen3-service-role", GEN3_POLICY),
       },
       aws_cloudwatch_log_group: {
         "headless-amplify-logs-branch-linker": { name: `${LINKER_LOGS}-pvKGDtYNb9I6`, ...frozen },
@@ -226,6 +234,11 @@ describe("LiveAmplifyStack", () => {
       {
         to: "aws_iam_role_policy_attachment.headless-amplify-gen3-production-power-user",
         id: `${PRODUCTION_ROLE}/${POWER_USER}`,
+      },
+      { to: "aws_iam_role.amplify-gen3-service-role", id: "AmplifyGen3ServiceRole" },
+      {
+        to: "aws_iam_role_policy_attachment.amplify-gen3-service-role-policy",
+        id: `AmplifyGen3ServiceRole/${GEN3_POLICY}`,
       },
       {
         to: "aws_cloudwatch_log_group.headless-amplify-gen3-logs-build",

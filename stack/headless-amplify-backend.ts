@@ -70,7 +70,7 @@ export function addHeadlessAmplifyBackend(scope: Construct): void {
     lifecycle,
   }).importFrom(`${BACKEND}-jakarta@${JAKARTA}`);
 
-  // Another path would replace the role and the policy.
+  // Another path would replace the roles and the policy.
   const path = "/service-role/";
   const serviceRole = addRole(
     "headless-amplify-service-role",
@@ -104,6 +104,12 @@ export function addHeadlessAmplifyBackend(scope: Construct): void {
     const role = addRole(id, `AmplifyGen3Execution-headless-amplify-${environment}-${suffix}`);
     attach(`${id}-power-user`, role, "arn:aws:iam::aws:policy/PowerUserAccess");
   }
+  // Not named after the app, but no Gen 3 app is left that uses it.
+  attach(
+    "amplify-gen3-service-role-policy",
+    addRole("amplify-gen3-service-role", "AmplifyGen3ServiceRole", path),
+    "arn:aws:iam::aws:policy/service-role/AmplifyGen3ServiceRolePolicy",
+  );
   const gen3Logs = "/aws/amplifygen3/headless-amplify";
   addLogGroup("headless-amplify-gen3-logs-build", `${gen3Logs}/build`);
   addLogGroup("headless-amplify-gen3-logs-access", `${gen3Logs}/production/access-logs`);
