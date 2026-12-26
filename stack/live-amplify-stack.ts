@@ -2,7 +2,6 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
-import { addTestingFederateGen2Backend } from "./testing-federate-gen-2-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
@@ -16,15 +15,6 @@ const ROLE = `arn:aws:iam::${ACCOUNT}:role/service-role/AmplifySSRLoggingRole`;
 const SPA_RULE = [{ source: "/<*>", target: "/index.html", status: "404-200" }];
 
 const APPS: LiveApp[] = [
-  {
-    id: "testing-federate-gen-2",
-    appId: "d302uycf4eux83",
-    name: "testing-federate-gen-2",
-    repository: `${GITHUB}/testing-federate-gen-2`,
-    iamServiceRoleArn: `${ROLE}-d87ea0cf-5187-4a3f-998e-5f65045fa3f7`,
-    customRule: SPA_RULE,
-    branches: [{ branchName: "main", stage: "PRODUCTION", framework: "Web" }],
-  },
   {
     id: "japanese-law-ai",
     appId: "d3f8c2qe75sstx",
@@ -69,6 +59,5 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
-    addTestingFederateGen2Backend(this);
   }
 }
