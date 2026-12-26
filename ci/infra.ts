@@ -8,7 +8,7 @@ import {
   describeChanges,
   errorExcerpt,
   failedResources,
-  isLive,
+  isDeployedByCi,
   isPrivate,
   planReport,
   safeLine,
@@ -98,9 +98,9 @@ async function plan(run: Run): Promise<Outcome> {
 }
 
 async function deploy(run: Run): Promise<Outcome> {
-  const { ok, log } = await cdktn('deploy "live-*" --auto-approve');
+  const { ok, log } = await cdktn('deploy "live-*" eks --auto-approve');
 
-  const stacks = stackNames().filter(isLive);
+  const stacks = stackNames().filter(isDeployedByCi);
   const results = stacks.map((stack): DeployResult => {
     const changes = appliedChanges(log, stack);
     if (changes) return { status: "deployed", stack, changes };

@@ -4,6 +4,8 @@ const WRAPPER_BYTES = 500;
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
 const PRIVATE_STACKS = ["live-amplify"];
 
+const CI_STACK = "(?:eks|live-[a-z0-9-]+)"; // Merging deploys these, see infra.ts.
+
 const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*aws_[a-z0-9_]+\.[\w-]+(?:\[\d+\])?`;
 const RESOURCE = String.raw`(${ADDRESS})(?: \([\w-]+\))?`; // cdktn adds the construct's name.
 const APPLIED = String.raw`\d+ (?:imported|added)(?:, \d+ (?:added|changed|destroyed))*`;
@@ -17,7 +19,7 @@ const SAFE_LINES = [
 ];
 // The last part is an ID or the time so far. It may be there, but it isn't shown.
 const SAFE_LINE = new RegExp(
-  String.raw`^((?:(?:backbone|live-[a-z0-9-]+) {2})?(?:${SAFE_LINES.join("|")}))(?: \[.*\])?$`,
+  String.raw`^((?:(?:backbone|${CI_STACK}) {2})?(?:${SAFE_LINES.join("|")}))(?: \[.*\])?$`,
 );
 const FAILED_RESOURCE = new RegExp(`^ *with ${RESOURCE},$`, "gm");
 
@@ -49,8 +51,8 @@ export interface TerraformPlan {
   }[];
 }
 
-export function isLive(stack: string): boolean {
-  return stack.startsWith("live-");
+export function isDeployedByCi(stack: string): boolean {
+  return new RegExp(`^${CI_STACK}$`).test(stack);
 }
 
 export function isPrivate(stack: string): boolean {
@@ -116,7 +118,7 @@ export function summarizeChanges(plan: TerraformPlan): string {
 export function appliedChanges(log: string, stack: string): string | undefined {
   let current: string | undefined;
   for (const line of log.split("\n")) {
-    const name = line.match(/^(live-[^ ]+) {2}/);
+    const name = line.match(`^(${CI_STACK}) {2}`);
     if (name) current = name[1];
 
     const changes = line.match(`Apply complete! Resources: (${APPLIED})\\.$`);
@@ -136,7 +138,7 @@ export function errorExcerpt(log: string): string {
 
 function planRow(result: PlanResult): string[] {
   const stack = `\`${result.stack}\``;
-  const deployed = isLive(result.stack) ? "CI on merge" : "by hand";
+  const deployed = isDeployedByCi(result.stack) ? "CI on merge" : "by hand";
   return result.status === "planned"
     ? [stack, "✅ Planned", result.changes, deployed]
     : [stack, "❌ Plan failed", "—", deployed];

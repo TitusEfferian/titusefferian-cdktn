@@ -7,12 +7,12 @@ import { ACCOUNT, AwsStack, REGION } from "./aws-stack";
 const NAME = "playground";
 const OWNER_ROLE = `arn:aws:iam::${ACCOUNT}:role/aws-reserved/sso.amazonaws.com/ap-northeast-1/AWSReservedSSO_AdministratorAccess_d15531f1a29c9d49`;
 
-interface LiveEksOptions {
+interface EksOptions {
   enabled: boolean;
 }
 
-export class LiveEksStack extends AwsStack {
-  constructor(scope: Construct, id: string, { enabled }: LiveEksOptions) {
+export class EksStack extends AwsStack {
+  constructor(scope: Construct, id: string, { enabled }: EksOptions) {
     super(scope, id);
     // Not in main.ts: CI only deploys stacks that exist, so it would never destroy a skipped one.
     if (!enabled) return;

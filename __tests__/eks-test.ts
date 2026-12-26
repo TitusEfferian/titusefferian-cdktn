@@ -1,14 +1,14 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { LiveEksStack } from "../stack/live-eks-stack";
+import { EksStack } from "../stack/eks-stack";
 
 const OWNER_ROLE =
   "arn:aws:iam::588497192517:role/aws-reserved/sso.amazonaws.com/ap-northeast-1/AWSReservedSSO_AdministratorAccess_d15531f1a29c9d49";
 
-describe("LiveEksStack", () => {
+describe("EksStack", () => {
   const synth = (enabled: boolean) => {
     const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
-    return JSON.parse(Testing.synth(new LiveEksStack(app, "live-eks", { enabled }), true));
+    return JSON.parse(Testing.synth(new EksStack(app, "eks", { enabled }), true));
   };
 
   // toEqual on everything, so an extra resource or setting fails too: it could cost money.
@@ -62,7 +62,7 @@ describe("LiveEksStack", () => {
 
   it("keeps the same state when it's off, or there would be nothing to destroy", () => {
     const { backend } = synth(true).terraform;
-    expect(backend.s3.key).toBe("live-eks/terraform.tfstate");
+    expect(backend.s3.key).toBe("eks/terraform.tfstate");
     expect(synth(false).terraform.backend).toEqual(backend);
   });
 });
