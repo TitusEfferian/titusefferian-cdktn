@@ -2,6 +2,7 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
+import { addHeadlessAmplifyBackend } from "./headless-amplify-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
@@ -21,7 +22,7 @@ const APPS: LiveApp[] = [
     appId: "d18f52ufthy26x",
     name: "headless-amplify",
     repository: `${GITHUB}/headless-amplify`,
-    iamServiceRoleArn: `${ROLE}-8063ea8f-3563-4de1-aadb-57c55d7ea21a`,
+    // iamServiceRoleArn is set in headless-amplify-backend.ts.
     cacheConfig: { type: "AMPLIFY_MANAGED_NO_COOKIES" },
     customRule: SPA_RULE,
     branches: [{ branchName: "main", stage: "PRODUCTION", framework: "Web" }],
@@ -86,5 +87,6 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
+    addHeadlessAmplifyBackend(this);
   }
 }
