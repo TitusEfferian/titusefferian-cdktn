@@ -17,7 +17,7 @@ prior CDKTF knowledge.
 ## Layout
 
 - `main.ts`: the app; creates each stack, one line per stack
-- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs and nginx on and off
+- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster and its logs on and off
 - `stack/`: define stacks and resources here, one file per stack; `aws-stack.ts` holds the base class and
   constants they share
 - `ci/`: what the GitHub workflow runs; `infra.ts` plans or deploys the stacks, `report.ts` builds the
@@ -37,48 +37,25 @@ prior CDKTF knowledge.
 
 The `help` file lists every command for this project.
 
-## Turning the EKS cluster and nginx on and off
+## Turning the EKS cluster on and deleting it
 
-Three switches in `config/toggles.ts` control the `eks` and `nginx` stacks. A change takes effect when its PR is
-merged, because CI deploys it.
+Two switches in `config/toggles.ts` control the `eks` stack. A change takes effect when its PR is merged,
+because CI deploys it.
 
-- Turn the cluster on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane
-  logs, set only `EKS_ENABLED`.
-- Turn nginx on (https://nginx.titusefferian.dev): set `NGINX_ENABLED` to `true`. It needs the cluster, so synth
-  fails if `EKS_ENABLED` is `false`.
-- In a PR that turns the cluster on, the plan for `nginx` fails with "couldn't find resource", even if nginx is
-  off, because the cluster doesn't exist yet. The deploy creates the cluster first.
-- Delete everything in three PRs. The owner approves each step by merging it. Merge the next one only when the
-  deploy of the one before has finished:
-  1. Set `NGINX_ENABLED` to `false`. This deletes nginx, its load balancer, certificate and DNS records. If the
-     Ingress was ever edited, check it first, as described below.
-  2. If other workloads ran on the cluster, first delete their LoadBalancer Services, Ingresses and
+- Turn it on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane logs,
+  set only `EKS_ENABLED`.
+- Delete it in two PRs. The owner approves each step by merging it:
+  1. If workloads ran on the cluster, first delete their LoadBalancer Services, Ingresses and
      PersistentVolumeClaims with kubectl, because Terraform does not know about them. Then set `EKS_ENABLED`
      to `false`. This destroys the cluster and its network. The log group `/aws/eks/playground/cluster` stays.
-  3. Set `EKS_LOGS_ENABLED` to `false`. This deletes the log group and its logs.
-- Never do steps 1 and 2 in one PR. The `nginx` stack then can't reach the cluster, so its plan and deploy fail,
-  and `eks` isn't deployed: the cluster and nginx keep running. To recover, set `EKS_ENABLED` back to `true`
-  and leave `NGINX_ENABLED` off, which is step 1. This was tested with local stand-ins, not on the real cluster.
-- Never do steps 2 and 3 in one PR. EKS can send logs for minutes after the cluster is gone. If the log group is
+  2. When that deploy has finished, set `EKS_LOGS_ENABLED` to `false`. This deletes the log group and its logs.
+- Never do both steps in one PR. EKS can send logs for minutes after the cluster is gone. If the log group is
   already deleted, EKS creates it again, and turning the cluster on fails the next time.
-- If logs were already off, step 2 deletes the log group too, and step 3 is not needed.
+- If logs were already off, step 1 deletes the log group too, and step 2 is not needed.
 
-After any edit to the Ingress, and before step 1, check that this doesn't print an empty result:
+The deletion depends on two things in the code:
 
-`kubectl get ingress nginx -n nginx -o jsonpath='{.metadata.finalizers}'`
-
-The finalizer makes Kubernetes wait until the load balancer is deleted. hashicorp/kubernetes 3.6.0 removes it when
-it updates an Ingress in place
-([issue 2970](https://github.com/hashicorp/terraform-provider-kubernetes/issues/2970)). Without it, step 1 can
-leave the load balancer behind: it keeps costing money and can block step 2.
-
-The deletion depends on these things in the code:
-
-- `main.ts` always creates the `eks` and `nginx` stacks, even with every switch off. CI only deploys stacks that
-  exist, so it would never destroy a skipped one.
+- `main.ts` always creates the `eks` stack, even with both switches off. CI only deploys stacks that exist, so
+  it would never destroy a skipped one.
 - In `stack/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
   the log group before the cluster and delete it after.
-- In `stack/nginx-stack.ts`, the Ingress refers to the namespace, Service and IngressClass, and the Service to the
-  Deployment. Those links make Terraform delete the Ingress, and with it the load balancer, before the rest.
-- `stack/nginx-stack.ts` also sets which stack goes first, because `cdktn deploy` uses the same order when it
-  destroys. While the cluster is on, `eks` goes first. When it's off, `nginx` does.

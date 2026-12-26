@@ -1,6 +1,6 @@
 import { Construct } from "constructs";
 import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
-import { AwsStack, DNS_ZONE_ID } from "./aws-stack";
+import { AwsStack } from "./aws-stack";
 
 // Deployed by CI on every merge.
 export class LiveDnsStack extends AwsStack {
@@ -14,6 +14,6 @@ export class LiveDnsStack extends AwsStack {
       lifecycle: { preventDestroy: true },
     });
     // Can be removed after the first deploy.
-    zone.importFrom(DNS_ZONE_ID);
+    zone.importFrom("Z0915032XZOAG0XGWHL5");
   }
 }

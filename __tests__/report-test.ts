@@ -1,10 +1,7 @@
 import {
   appliedChanges,
   errorExcerpt,
-  failedResources,
-  isDeployedByCi,
   planReport,
-  safeLine,
   summarizeChanges,
   type PlanResult,
   type TerraformPlan,
@@ -61,45 +58,6 @@ describe("appliedChanges", () => {
     ["live-c", undefined],
   ])("%s", (stack, expected) => {
     expect(appliedChanges(log, stack)).toBe(expected);
-  });
-});
-
-describe("isDeployedByCi", () => {
-  it.each([
-    ["eks", true],
-    ["nginx", true],
-    ["live-dns", true],
-    ["backbone", false],
-    ["nginx-2", false],
-  ])("%s: %s", (stack, expected) => {
-    expect(isDeployedByCi(stack)).toBe(expected);
-  });
-});
-
-describe("Kubernetes resources", () => {
-  it.each([
-    [
-      "nginx  kubernetes_namespace_v1.namespace (namespace): Creation complete after 1s [id=nginx]",
-      "nginx  kubernetes_namespace_v1.namespace (namespace): Creation complete after 1s",
-    ],
-    [
-      "kubernetes_ingress_v1.ingress: Still destroying... [id=nginx/nginx, 00m10s elapsed]",
-      "kubernetes_ingress_v1.ingress: Still destroying...",
-    ],
-    ["kubernetes_ingress_v1.ingress: Creating... s3cr3t", undefined],
-    ["kubernetes_ingress_v1.ingress: Creation complete after 1s [id=nginx] s3cr3t", undefined],
-    ["kubernetes_secret_v1.token: s3cr3t", undefined],
-  ])("logs only progress, without IDs or other text: %s", (line, expected) => {
-    expect(safeLine(line)).toBe(expected);
-  });
-
-  it("names the ones that failed", () => {
-    const log = `nginx  Error: Unauthorized
-  with kubernetes_namespace_v1.namespace (namespace),
-  on cdk.tf.json line 1, in resource.kubernetes_namespace_v1.namespace:
-`;
-    expect(failedResources(log)).toBe(`The error text is left out, because it can be sensitive.
-kubernetes_namespace_v1.namespace`);
   });
 });
 
