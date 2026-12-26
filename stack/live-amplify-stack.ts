@@ -2,19 +2,17 @@ import { Construct } from "constructs";
 import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
 import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
-import { addDaftarCalonLegislatifBackend } from "./daftar-calon-legislatif-backend";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id"> {
   id: string;
   appId: string;
-  branches?: Omit<AmplifyBranchConfig, "appId">[];
+  branches: Omit<AmplifyBranchConfig, "appId">[];
 }
 
 const SINGAPORE = "ap-southeast-1";
 const GITHUB = "https://github.com/TitusEfferian";
 const ROLE = `arn:aws:iam::${ACCOUNT}:role/service-role/AmplifySSRLoggingRole`;
 const SPA_RULE = [{ source: "/<*>", target: "/index.html", status: "404-200" }];
-const AL2_IMAGE = { _CUSTOM_IMAGE: "amplify:al2" };
 
 const APPS: LiveApp[] = [
   {
@@ -47,13 +45,6 @@ const APPS: LiveApp[] = [
     customRule: SPA_RULE,
     branches: [{ branchName: "master", stage: "PRODUCTION", framework: "Next.js - SSR" }],
   },
-  {
-    id: "daftar-calon-legislatif",
-    appId: "d1w990lxvmk8je",
-    name: "daftar-calon-legislatif",
-    region: SINGAPORE,
-    environmentVariables: AL2_IMAGE,
-  },
 ];
 
 export class LiveAmplifyStack extends AwsStack {
@@ -61,7 +52,7 @@ export class LiveAmplifyStack extends AwsStack {
     super(scope, id);
     const lifecycle = { preventDestroy: true };
 
-    for (const { id, appId, branches = [], ...config } of APPS) {
+    for (const { id, appId, branches, ...config } of APPS) {
       const { region } = config;
       const suffix = region ? `@${region}` : "";
       const app = new AmplifyApp(this, id, { ...config, lifecycle });
@@ -77,6 +68,5 @@ export class LiveAmplifyStack extends AwsStack {
         }).importFrom(`${appId}/${branchName}${suffix}`);
       }
     }
-    addDaftarCalonLegislatifBackend(this);
   }
 }
