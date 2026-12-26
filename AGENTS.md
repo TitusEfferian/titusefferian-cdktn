@@ -17,6 +17,7 @@ prior CDKTF knowledge.
 ## Layout
 
 - `main.ts`: the app; creates each stack, one line per stack
+- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster on and off
 - `stack/`: define stacks and resources here, one file per stack; `aws-stack.ts` holds the base class and
   constants they share
 - `ci/`: what the GitHub workflow runs; `infra.ts` plans or deploys the stacks, `report.ts` builds the
