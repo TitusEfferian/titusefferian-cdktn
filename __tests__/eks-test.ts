@@ -78,10 +78,11 @@ describe("EksStack", () => {
     expect(blocks).toEqual(expected);
   });
 
-  it("keeps the same state in every step, or there would be nothing to destroy", () => {
-    const { backend } = synth(true, true).terraform;
-    expect(backend.s3.key).toBe("eks/terraform.tfstate");
-    expect(synth(false, true).terraform.backend).toEqual(backend);
-    expect(synth(false, false).terraform.backend).toEqual(backend);
+  // Without the same state there's nothing to destroy, and without the same providers no way to.
+  it("keeps the same state and required providers in every step", () => {
+    const { terraform } = synth(true, true);
+    expect(terraform.backend.s3.key).toBe("eks/terraform.tfstate");
+    expect(synth(false, true).terraform).toEqual(terraform);
+    expect(synth(false, false).terraform).toEqual(terraform);
   });
 });
