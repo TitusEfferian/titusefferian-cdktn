@@ -86,6 +86,14 @@ describe("Kubernetes resources", () => {
       "kubernetes_ingress_v1.ingress: Still destroying... [id=nginx/nginx, 00m10s elapsed]",
       "kubernetes_ingress_v1.ingress: Still destroying...",
     ],
+    [
+      "nginx  kubernetes_ingress_v1.ingress (ingress): Destroying... [id=nginx/nginx]",
+      "nginx  kubernetes_ingress_v1.ingress (ingress): Destroying...",
+    ],
+    [
+      "kubernetes_ingress_v1.ingress (ingress): Destruction complete after 1m2s",
+      "kubernetes_ingress_v1.ingress (ingress): Destruction complete after 1m2s",
+    ],
     ["kubernetes_ingress_v1.ingress: Creating... s3cr3t", undefined],
     ["kubernetes_ingress_v1.ingress: Creation complete after 1s [id=nginx] s3cr3t", undefined],
     ["kubernetes_secret_v1.token: s3cr3t", undefined],

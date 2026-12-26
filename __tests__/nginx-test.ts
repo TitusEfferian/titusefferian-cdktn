@@ -192,6 +192,14 @@ describe("NginxStack", () => {
     expect(synth(false, false).terraform.backend).toEqual(backend);
   });
 
+  // Compared with "on" itself, so a provider added only there fails: its resources need it to go.
+  it("keeps the providers when nginx is switched off, or Terraform couldn't delete it", () => {
+    const on = synth(true, true);
+    const off = synth(true, false);
+    expect(off.provider).toEqual(on.provider);
+    expect(off.terraform).toEqual(on.terraform);
+  });
+
   // cdktn deploys in this order, also when it destroys.
   it.each([
     ["nginx after a cluster that stays", true, true],
