@@ -4,9 +4,9 @@ const WRAPPER_BYTES = 500;
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
 const PRIVATE_STACKS = ["live-amplify"];
 
-const CI_STACK = "(?:eks|nginx|live-[a-z0-9-]+)";
+const CI_STACK = "(?:eks|nginx|nifi|live-[a-z0-9-]+)";
 
-const TYPE = "(?:aws|kubernetes)_[a-z0-9_]+";
+const TYPE = "(?:aws|kubernetes|time|tls)_[a-z0-9_]+";
 const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*${TYPE}\.[\w-]+(?:\[\d+\])?`;
 const RESOURCE = String.raw`(${ADDRESS})(?: \([\w-]+\))?`; // cdktn adds the construct's name.
 const APPLIED = String.raw`\d+ (?:imported|added)(?:, \d+ (?:added|changed|destroyed))*`;
@@ -192,6 +192,17 @@ function details(
   ].join("\n");
 }
 
+/**
+ * Leaves out the `object` of Kubernetes objects that are new or go away: it repeats the manifest,
+ * but is far longer. All others keep theirs. Only there the plan shows what was changed by hand.
+ */
+export function shortenPlan(plan: string): string {
+  return plan.replace(
+    /^( {6}[+-] object +=) \{\n.*?\n {8}\}(?: -> null)?$/gms,
+    "$1 (left out, because it repeats the manifest)",
+  );
+}
+
 export function planReport(run: Run, results: PlanResult[]): string {
   const failed = results.some((result) => result.status === "failed");
   const title = failed ? "❌ Terraform plan failed" : "✅ Terraform plan";
@@ -201,7 +212,7 @@ export function planReport(run: Run, results: PlanResult[]): string {
   results.forEach((result, index) => {
     const plansLeft = results.length - index;
     const share = Math.floor((MAX_COMMENT_BYTES - Buffer.byteLength(markdown)) / plansLeft);
-    const text = result.status === "planned" ? result.plan : result.error;
+    const text = result.status === "planned" ? shortenPlan(result.plan) : result.error;
     markdown += details(`<code>${result.stack}</code>`, text, share);
   });
   return markdown;
