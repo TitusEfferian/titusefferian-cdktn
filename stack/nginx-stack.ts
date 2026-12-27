@@ -28,20 +28,16 @@ export class NginxStack extends AwsStack {
       throw new Error("NGINX_ENABLED needs EKS_ENABLED: nginx can't run without the cluster.");
     }
 
-    // cdktn deploys in this order even when it destroys. A cluster that's going away has to wait
-    // for this stack: if nginx is still there, this stack fails, and the cluster stays.
     if (!clusterEnabled) {
       eks.addDependency(this);
       return;
     }
     this.addDependency(eks);
 
-    // Also there when nginx is off: Terraform needs them to delete it.
     const cluster = new DataAwsEksCluster(this, "cluster", { name: CLUSTER_NAME });
     new KubernetesProvider(this, "kubernetes", {
       host: cluster.endpoint,
       clusterCaCertificate: Fn.base64decode(cluster.certificateAuthority.get(0).data),
-      // Not a fixed token: it expires after 15 minutes, and a deploy can take longer.
       exec: [
         {
           apiVersion: "client.authentication.k8s.io/v1beta1",
@@ -70,21 +66,14 @@ export class NginxStack extends AwsStack {
       validationRecordFqdns: [validationRecord.fqdn],
     });
 
-    // In its own tree, so cdktn only sees the manifests below. cdk8s writes no files.
     const chart = new NginxChart(new K8sApp(), "nginx", {
       host: HOST,
-      // From the validation, so the Ingress waits until the certificate is issued.
       certificateArn: validated.certificateArn,
     });
 
-    // The names in the objects are plain text, so only dependsOn gives Terraform the order. It
-    // deletes in reverse: the Ingress goes first, and with it the load balancer. The IDs are
-    // Terraform addresses: renaming one deletes the object and creates it again.
     const namespace = new Manifest(this, "namespace", {
       manifest: chart.namespaceObject.toJson(),
     });
-    // Don't add wait.rollout: later updates would fail with "inconsistent result after apply".
-    // https://github.com/hashicorp/terraform-provider-kubernetes/issues/1591
     const deployment = new Manifest(this, "deployment", {
       manifest: chart.deployment.toJson(),
       dependsOn: [namespace],
@@ -99,13 +88,10 @@ export class NginxStack extends AwsStack {
     const ingress = new Manifest(this, "ingress", {
       manifest: chart.ingress.toJson(),
       dependsOn: [namespace, service, ingressClass],
-      // Until the load balancer has a name. Not "*", which also matches an empty one.
       wait: { fields: { "status.loadBalancer.ingress[0].hostname": ".+" } },
-      // Creating and deleting a load balancer takes minutes. Deleting waits until it's gone.
       timeouts: { create: "20m", update: "20m", delete: "20m" },
     });
 
-    // The provider leaves the status out of the manifest resource, so it's read separately.
     const liveIngress = new DataKubernetesIngressV1(this, "live-ingress", {
       metadata: { name: chart.ingress.name, namespace: chart.namespaceObject.name },
       dependsOn: [ingress],
