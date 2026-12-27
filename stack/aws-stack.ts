@@ -4,6 +4,7 @@ import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
 
 export const ACCOUNT = "588497192517";
 export const REGION = "ap-northeast-1";
+export const DNS_ZONE_ID = "Z0915032XZOAG0XGWHL5"; // titusefferian.dev
 export const STATE_BUCKET = `titusefferian-tfstate-${ACCOUNT}`;
 
 export class AwsStack extends TerraformStack {

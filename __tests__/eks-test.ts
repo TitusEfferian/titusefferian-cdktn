@@ -56,6 +56,24 @@ describe("EksStack", () => {
               },
             },
           },
+          "ci-deploy": {
+            principal_arn: "arn:aws:iam::588497192517:role/ci-deploy",
+            policy_associations: {
+              admin: {
+                policy_arn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+                access_scope: { type: "cluster" },
+              },
+            },
+          },
+          "ci-plan": {
+            principal_arn: "arn:aws:iam::588497192517:role/ci-plan",
+            policy_associations: {
+              view: {
+                policy_arn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy",
+                access_scope: { type: "cluster" },
+              },
+            },
+          },
         },
         encryption_config: null,
         enabled_log_types: logTypes,
