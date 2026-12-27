@@ -6,8 +6,8 @@ import { SsoadminPermissionSetInlinePolicy } from "@cdktn/provider-aws/lib/ssoad
 import { IamReadOnlyPolicy } from "../../.gen/modules/iam-read-only-policy";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
-const INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
-const USER_ID = "47147ae8-6011-7037-1beb-8028a3d30990";
+export const SSO_INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
+export const SSO_USER_ID = "47147ae8-6011-7037-1beb-8028a3d30990";
 
 const PERMISSION_SETS = [
   {
@@ -59,22 +59,22 @@ export class LiveSsoStack extends AwsStack {
 
     for (const { id, name, arn, policyArn, readOnlyPolicy } of PERMISSION_SETS) {
       const permissionSet = new SsoadminPermissionSet(this, id, {
-        instanceArn: INSTANCE_ARN,
+        instanceArn: SSO_INSTANCE_ARN,
         name,
         sessionDuration: "PT1H",
         lifecycle,
       });
       const policy = new SsoadminManagedPolicyAttachment(this, `${id}-policy`, {
-        instanceArn: INSTANCE_ARN,
+        instanceArn: SSO_INSTANCE_ARN,
         permissionSetArn: permissionSet.arn,
         managedPolicyArn: policyArn,
         lifecycle,
       });
       const assignment = new SsoadminAccountAssignment(this, `${id}-assignment`, {
-        instanceArn: INSTANCE_ARN,
+        instanceArn: SSO_INSTANCE_ARN,
         permissionSetArn: permissionSet.arn,
         principalType: "USER",
-        principalId: USER_ID,
+        principalId: SSO_USER_ID,
         targetType: "AWS_ACCOUNT",
         targetId: ACCOUNT,
         lifecycle,
@@ -88,15 +88,15 @@ export class LiveSsoStack extends AwsStack {
           ...readOnlyPolicy,
         });
         new SsoadminPermissionSetInlinePolicy(this, `${id}-inline-policy`, {
-          instanceArn: INSTANCE_ARN,
+          instanceArn: SSO_INSTANCE_ARN,
           permissionSetArn: permissionSet.arn,
           inlinePolicy: readOnly.policyJsonOutput,
           lifecycle,
         });
       }
-      permissionSet.importFrom(`${arn},${INSTANCE_ARN}`);
-      policy.importFrom(`${policyArn},${arn},${INSTANCE_ARN}`);
-      assignment.importFrom(`${USER_ID},USER,${ACCOUNT},AWS_ACCOUNT,${arn},${INSTANCE_ARN}`);
+      permissionSet.importFrom(`${arn},${SSO_INSTANCE_ARN}`);
+      policy.importFrom(`${policyArn},${arn},${SSO_INSTANCE_ARN}`);
+      assignment.importFrom(`${SSO_USER_ID},USER,${ACCOUNT},AWS_ACCOUNT,${arn},${SSO_INSTANCE_ARN}`);
     }
   }
 }

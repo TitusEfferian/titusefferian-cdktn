@@ -98,7 +98,7 @@ async function plan(run: Run): Promise<Outcome> {
 }
 
 async function deploy(run: Run): Promise<Outcome> {
-  const { ok, log } = await cdktn('deploy "live-*" eks nginx nifi --auto-approve');
+  const { ok, log } = await cdktn('deploy "live-*" eks argocd nginx nifi --auto-approve');
 
   const stacks = stackNames().filter(isDeployedByCi);
   const results = stacks.map((stack): DeployResult => {
