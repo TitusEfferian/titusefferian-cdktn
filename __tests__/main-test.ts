@@ -49,12 +49,12 @@ describe("My CDKTN Application", () => {
   );
 
   // Update this when you change a switch.
-  it("turns the EKS cluster, its logs and nginx on", () => {
+  it("turns the EKS cluster and its logs on, and nginx off", () => {
     jest.dontMock("../config/toggles"); // The tests above mock it.
     jest.isolateModules(() => require("../main"));
     expect(mockEksStack.mock.calls).toEqual([[expect.anything(), "eks", { enabled: true, logs: true }]]);
     expect(mockNginxStack.mock.calls).toEqual([
-      [expect.anything(), "nginx", { eks: expect.anything(), clusterEnabled: true, enabled: true }],
+      [expect.anything(), "nginx", { eks: expect.anything(), clusterEnabled: true, enabled: false }],
     ]);
   });
 
