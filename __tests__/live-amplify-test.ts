@@ -1,6 +1,6 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { LiveAmplifyStack } from "../stack/live-amplify-stack";
+import { LiveAmplifyStack } from "../stack/aws/live-amplify-stack";
 
 const ROLE = "arn:aws:iam::588497192517:role/service-role/AmplifySSRLoggingRole";
 

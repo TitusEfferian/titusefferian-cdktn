@@ -1,6 +1,6 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { LiveSsoStack } from "../stack/live-sso-stack";
+import { LiveSsoStack } from "../stack/aws/live-sso-stack";
 
 const INSTANCE = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";
 const ADMIN = "arn:aws:sso:::permissionSet/ssoins-77584f0bccdb27d7/ps-6d596247ef232d40";

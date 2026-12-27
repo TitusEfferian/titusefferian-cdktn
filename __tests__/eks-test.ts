@@ -1,6 +1,6 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { EksStack } from "../stack/eks-stack";
+import { EksStack } from "../stack/aws/eks-stack";
 
 const CLUSTER = "playground"; // EKS writes its logs to the group with this name in it.
 const OWNER_ROLE =
@@ -52,6 +52,24 @@ describe("EksStack", () => {
             policy_associations: {
               admin: {
                 policy_arn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+                access_scope: { type: "cluster" },
+              },
+            },
+          },
+          "ci-deploy": {
+            principal_arn: "arn:aws:iam::588497192517:role/ci-deploy",
+            policy_associations: {
+              admin: {
+                policy_arn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+                access_scope: { type: "cluster" },
+              },
+            },
+          },
+          "ci-plan": {
+            principal_arn: "arn:aws:iam::588497192517:role/ci-plan",
+            policy_associations: {
+              view: {
+                policy_arn: "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAdminViewPolicy",
                 access_scope: { type: "cluster" },
               },
             },

@@ -1,7 +1,7 @@
 import { Construct } from "constructs";
 import { IamOpenidConnectProvider } from "@cdktn/provider-aws/lib/iam-openid-connect-provider";
-import { IamRole } from "../.gen/modules/iam-role";
-import { S3Bucket } from "../.gen/modules/s3-bucket";
+import { IamRole } from "../../.gen/modules/iam-role";
+import { S3Bucket } from "../../.gen/modules/s3-bucket";
 import { AwsStack, STATE_BUCKET } from "./aws-stack";
 
 const REPO = "repo:TitusEfferian@27436728/titusefferian-cdktn@1505552541";

@@ -1,6 +1,6 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { LiveDnsStack } from "../stack/live-dns-stack";
+import { LiveDnsStack } from "../stack/aws/live-dns-stack";
 
 describe("LiveDnsStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.

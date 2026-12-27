@@ -1,6 +1,8 @@
 import {
   appliedChanges,
   errorExcerpt,
+  failedResources,
+  isDeployedByCi,
   planReport,
   safeLine,
   summarizeChanges,
@@ -66,6 +68,53 @@ describe("safeLine", () => {
   it("shows that the log group is being deleted, without its ID", () => {
     const line = "eks  aws_cloudwatch_log_group.logs (logs): Destroying...";
     expect(safeLine(`${line} [id=/aws/eks/playground/cluster]`)).toBe(line);
+  });
+});
+
+describe("isDeployedByCi", () => {
+  it.each([
+    ["eks", true],
+    ["nginx", true],
+    ["live-dns", true],
+    ["backbone", false],
+    ["nginx-2", false],
+  ])("%s: %s", (stack, expected) => {
+    expect(isDeployedByCi(stack)).toBe(expected);
+  });
+});
+
+describe("Kubernetes resources", () => {
+  it.each([
+    [
+      "nginx  kubernetes_manifest.namespace (namespace): Creation complete after 1s [id=nginx]",
+      "nginx  kubernetes_manifest.namespace (namespace): Creation complete after 1s",
+    ],
+    [
+      "kubernetes_manifest.ingress: Still destroying... [id=nginx/nginx, 00m10s elapsed]",
+      "kubernetes_manifest.ingress: Still destroying...",
+    ],
+    [
+      "nginx  kubernetes_manifest.ingress (ingress): Destroying... [id=nginx/nginx]",
+      "nginx  kubernetes_manifest.ingress (ingress): Destroying...",
+    ],
+    [
+      "kubernetes_manifest.ingress (ingress): Destruction complete after 1m2s",
+      "kubernetes_manifest.ingress (ingress): Destruction complete after 1m2s",
+    ],
+    ["kubernetes_manifest.ingress: Creating... s3cr3t", undefined],
+    ["kubernetes_manifest.ingress: Creation complete after 1s [id=nginx] s3cr3t", undefined],
+    ["kubernetes_manifest.token: s3cr3t", undefined],
+  ])("logs only progress, without IDs or other text: %s", (line, expected) => {
+    expect(safeLine(line)).toBe(expected);
+  });
+
+  it("names the ones that failed", () => {
+    const log = `nginx  Error: Unauthorized
+  with kubernetes_manifest.namespace (namespace),
+  on cdk.tf.json line 1, in resource.kubernetes_manifest.namespace:
+`;
+    expect(failedResources(log)).toBe(`The error text is left out, because it can be sensitive.
+kubernetes_manifest.namespace`);
   });
 });
 
