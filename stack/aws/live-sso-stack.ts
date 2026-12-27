@@ -3,7 +3,7 @@ import { SsoadminAccountAssignment } from "@cdktn/provider-aws/lib/ssoadmin-acco
 import { SsoadminManagedPolicyAttachment } from "@cdktn/provider-aws/lib/ssoadmin-managed-policy-attachment";
 import { SsoadminPermissionSet } from "@cdktn/provider-aws/lib/ssoadmin-permission-set";
 import { SsoadminPermissionSetInlinePolicy } from "@cdktn/provider-aws/lib/ssoadmin-permission-set-inline-policy";
-import { IamReadOnlyPolicy } from "../.gen/modules/iam-read-only-policy";
+import { IamReadOnlyPolicy } from "../../.gen/modules/iam-read-only-policy";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
 const INSTANCE_ARN = "arn:aws:sso:::instance/ssoins-77584f0bccdb27d7";

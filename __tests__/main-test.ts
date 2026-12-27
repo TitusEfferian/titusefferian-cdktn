@@ -6,13 +6,13 @@ import "cdktn/lib/testing/adapters/jest"; // Load types for expect matchers
 const mockEksStack = jest.fn();
 const mockNginxStack = jest.fn();
 jest.mock("cdktn", () => ({ App: jest.fn(() => ({ synth: jest.fn() })) }));
-jest.mock("../stack/backbone-stack", () => ({ BackboneStack: jest.fn() }));
-jest.mock("../stack/eks-stack", () => ({ EksStack: mockEksStack }));
-jest.mock("../stack/live-account-stack", () => ({ LiveAccountStack: jest.fn() }));
-jest.mock("../stack/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn() }));
-jest.mock("../stack/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
-jest.mock("../stack/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
-jest.mock("../stack/nginx-stack", () => ({ NginxStack: mockNginxStack }));
+jest.mock("../stack/aws/backbone-stack", () => ({ BackboneStack: jest.fn() }));
+jest.mock("../stack/aws/eks-stack", () => ({ EksStack: mockEksStack }));
+jest.mock("../stack/aws/live-account-stack", () => ({ LiveAccountStack: jest.fn() }));
+jest.mock("../stack/aws/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn() }));
+jest.mock("../stack/aws/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
+jest.mock("../stack/aws/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
+jest.mock("../stack/k8s/nginx-stack", () => ({ NginxStack: mockNginxStack }));
 
 describe("My CDKTN Application", () => {
   // The tests below are example tests, you can find more information at

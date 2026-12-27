@@ -1,8 +1,8 @@
 import { Fn, Token } from "cdktn";
 import { Construct } from "constructs";
 import { CloudwatchLogGroup } from "@cdktn/provider-aws/lib/cloudwatch-log-group";
-import { Eks } from "../.gen/modules/eks";
-import { Vpc } from "../.gen/modules/vpc";
+import { Eks } from "../../.gen/modules/eks";
+import { Vpc } from "../../.gen/modules/vpc";
 import { ACCOUNT, AwsStack, REGION } from "./aws-stack";
 
 export const CLUSTER_NAME = "playground";

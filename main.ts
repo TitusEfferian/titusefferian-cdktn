@@ -1,12 +1,12 @@
 import { App } from "cdktn";
 import { EKS_ENABLED, EKS_LOGS_ENABLED, NGINX_ENABLED } from "./config/toggles";
-import { BackboneStack } from "./stack/backbone-stack";
-import { EksStack } from "./stack/eks-stack";
-import { LiveAccountStack } from "./stack/live-account-stack";
-import { LiveAmplifyStack } from "./stack/live-amplify-stack";
-import { LiveDnsStack } from "./stack/live-dns-stack";
-import { LiveSsoStack } from "./stack/live-sso-stack";
-import { NginxStack } from "./stack/nginx-stack";
+import { BackboneStack } from "./stack/aws/backbone-stack";
+import { EksStack } from "./stack/aws/eks-stack";
+import { LiveAccountStack } from "./stack/aws/live-account-stack";
+import { LiveAmplifyStack } from "./stack/aws/live-amplify-stack";
+import { LiveDnsStack } from "./stack/aws/live-dns-stack";
+import { LiveSsoStack } from "./stack/aws/live-sso-stack";
+import { NginxStack } from "./stack/k8s/nginx-stack";
 
 const app = new App();
 new BackboneStack(app, "backbone");

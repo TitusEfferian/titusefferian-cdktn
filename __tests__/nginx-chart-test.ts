@@ -1,5 +1,5 @@
 import { App } from "cdk8s";
-import { NginxChart } from "../chart/nginx-chart";
+import { NginxChart } from "../stack/k8s/nginx-chart";
 
 const HOST = "nginx.example.com";
 const CERTIFICATE_ARN = "arn:aws:acm:ap-northeast-1:123456789012:certificate/example";

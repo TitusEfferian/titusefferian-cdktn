@@ -9,9 +9,9 @@ import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import { DataKubernetesIngressV1 } from "@cdktn/provider-kubernetes/lib/data-kubernetes-ingress-v1";
 import { Manifest } from "@cdktn/provider-kubernetes/lib/manifest";
 import { KubernetesProvider } from "@cdktn/provider-kubernetes/lib/provider";
-import { NginxChart } from "../chart/nginx-chart";
-import { AwsStack, DNS_ZONE_ID, REGION } from "./aws-stack";
-import { CLUSTER_NAME, type EksStack } from "./eks-stack";
+import { AwsStack, DNS_ZONE_ID, REGION } from "../aws/aws-stack";
+import { CLUSTER_NAME, type EksStack } from "../aws/eks-stack";
+import { NginxChart } from "./nginx-chart";
 
 const HOST = "nginx.titusefferian.dev";
 

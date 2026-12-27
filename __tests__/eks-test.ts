@@ -1,6 +1,6 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { EksStack } from "../stack/eks-stack";
+import { EksStack } from "../stack/aws/eks-stack";
 
 const CLUSTER = "playground"; // EKS writes its logs to the group with this name in it.
 const OWNER_ROLE =

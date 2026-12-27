@@ -1,9 +1,9 @@
 import { App as K8sApp } from "cdk8s";
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { NginxChart } from "../chart/nginx-chart";
-import { EksStack } from "../stack/eks-stack";
-import { NginxStack } from "../stack/nginx-stack";
+import { NginxChart } from "../stack/k8s/nginx-chart";
+import { EksStack } from "../stack/aws/eks-stack";
+import { NginxStack } from "../stack/k8s/nginx-stack";
 
 const HOST = "nginx.titusefferian.dev";
 const ZONE_ID = "Z0915032XZOAG0XGWHL5";

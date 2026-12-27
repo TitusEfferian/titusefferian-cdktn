@@ -18,10 +18,13 @@ prior CDKTF knowledge.
 
 - `main.ts`: the app; creates each stack, one line per stack
 - `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs and nginx on and off
-- `stack/`: define stacks and resources here, one file per stack; `aws-stack.ts` holds the base class and
-  constants they share
-- `chart/`: Kubernetes objects, written with [cdk8s](https://cdk8s.io); a stack passes each one to a
-  `kubernetes_manifest` resource, so Terraform applies them
+- `stack/`: define stacks and resources here, one file per stack
+  - `stack/aws/`: stacks that only hold AWS resources; `aws-stack.ts` holds the base class and constants that all
+    stacks share
+  - `stack/k8s/`: stacks for what runs on the cluster, including the AWS resources it needs, such as the
+    certificate and DNS record. Their `*-chart.ts` files define the Kubernetes objects with
+    [cdk8s](https://cdk8s.io), and the stack passes each one to a `kubernetes_manifest` resource, so Terraform
+    applies them. A cdk8s chart isn't a Helm chart.
 - `ci/`: what the GitHub workflow runs; `infra.ts` plans or deploys the stacks, `report.ts` builds the
   Markdown for the PR comment, `pull-request.ts` calls the GitHub API and can't use npm packages
 - `cdktf.json`: project config (language, app command, providers, modules)
@@ -69,9 +72,9 @@ The deletion depends on these things in the code:
 
 - `main.ts` always creates the `eks` and `nginx` stacks, even with every switch off. CI only deploys stacks that
   exist, so it would never destroy a skipped one.
-- In `stack/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
+- In `stack/aws/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
   the log group before the cluster and delete it after.
-- In `stack/nginx-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are plain text. It makes
+- In `stack/k8s/nginx-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are plain text. It makes
   Terraform delete the Ingress, and with it the load balancer, before the rest.
-- `stack/nginx-stack.ts` also sets which stack goes first, because `cdktn deploy` uses the same order when it
+- `stack/k8s/nginx-stack.ts` also sets which stack goes first, because `cdktn deploy` uses the same order when it
   destroys. While the cluster is on, `eks` goes first. When it's off, `nginx` does.
