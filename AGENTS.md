@@ -40,7 +40,8 @@ The `help` file lists every command for this project.
 ## Turning the EKS cluster on and deleting it
 
 Two switches in `config/toggles.ts` control the `eks` stack. A change takes effect when its PR is merged,
-because CI deploys it.
+because CI deploys it. A PR that changes a switch must also update the test in `__tests__/main-test.ts` that
+checks both values.
 
 - Turn it on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane logs,
   set only `EKS_ENABLED`.
