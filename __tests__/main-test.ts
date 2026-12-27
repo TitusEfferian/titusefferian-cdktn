@@ -29,6 +29,12 @@ describe("My CDKTN Application", () => {
     expect(mockEksStack.mock.calls).toEqual([[expect.anything(), "eks", { enabled, logs }]]);
   });
 
+  it("turns the EKS cluster and its logs on", () => {
+    jest.dontMock("../config/toggles"); // The tests above mock it.
+    jest.isolateModules(() => require("../main"));
+    expect(mockEksStack.mock.calls).toEqual([[expect.anything(), "eks", { enabled: true, logs: true }]]);
+  });
+
   // // All Unit tests test the synthesised terraform code, it does not create real-world resources
   // describe("Unit testing using assertions", () => {
   //   it("should contain a resource", () => {
