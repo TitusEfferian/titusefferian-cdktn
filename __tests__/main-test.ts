@@ -58,12 +58,12 @@ describe("My CDKTN Application", () => {
   );
 
   // Update this when you change a switch.
-  it("turns the EKS cluster, its logs and NiFi on, and nginx off", () => {
+  it("turns the EKS cluster and its logs on, and nginx and NiFi off", () => {
     expect(jest.requireActual("../config/toggles")).toEqual({
       EKS_ENABLED: true,
       EKS_LOGS_ENABLED: true,
       NGINX_ENABLED: false,
-      NIFI_ENABLED: true,
+      NIFI_ENABLED: false,
     });
   });
 
