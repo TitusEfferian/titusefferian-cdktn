@@ -57,8 +57,6 @@ export class EksStack extends AwsStack {
             },
           },
         },
-        // Not AmazonEKSViewPolicy: plans would fail, because it can't read the IngressClass, or
-        // the list of CRDs that kubernetes_manifest asks for.
         "ci-plan": {
           principal_arn: `arn:aws:iam::${ACCOUNT}:role/ci-plan`,
           policy_associations: {
