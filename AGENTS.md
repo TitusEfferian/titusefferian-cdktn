@@ -17,14 +17,14 @@ prior CDKTF knowledge.
 ## Layout
 
 - `main.ts`: the app; creates each stack, one line per stack
-- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs and nginx on and off
+- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs, nginx and NiFi on and off
 - `stack/`: define stacks and resources here, one file per stack
   - `stack/aws/`: stacks that only hold AWS resources; `aws-stack.ts` holds the base class and constants that all
     stacks share
   - `stack/k8s/`: stacks for what runs on the cluster, including the AWS resources it needs, such as the
     certificate and DNS record. Their `*-chart.ts` files define the Kubernetes objects with
     [cdk8s](https://cdk8s.io), and the stack passes each one to a `kubernetes_manifest` resource, so Terraform
-    applies them. A cdk8s chart isn't a Helm chart.
+    applies them. A cdk8s chart isn't a Helm chart. `workload.ts` holds the code that these stacks share.
 - `ci/`: what the GitHub workflow runs; `infra.ts` plans or deploys the stacks, `report.ts` builds the
   Markdown for the PR comment, `pull-request.ts` calls the GitHub API and can't use npm packages
 - `cdktf.json`: project config (language, app command, providers, modules)
@@ -42,39 +42,85 @@ prior CDKTF knowledge.
 
 The `help` file lists every command for this project.
 
-## Turning the EKS cluster and nginx on and off
+## Turning the EKS cluster, nginx and NiFi on and off
 
-Three switches in `config/toggles.ts` control the `eks` and `nginx` stacks. A change takes effect when its PR is
-merged, because CI deploys it. A PR that changes a switch must also update the test in `__tests__/main-test.ts`
-that checks the real values.
+Four switches in `config/toggles.ts` control the `eks`, `nginx` and `nifi` stacks. A change takes effect when its
+PR is merged, because CI deploys it. A PR that changes a switch must also update the test in
+`__tests__/main-test.ts` that checks the real values.
 
 - Turn the cluster on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane
-  logs, set only `EKS_ENABLED`. In that PR the plan for `nginx` fails with "couldn't find resource", even with
-  nginx off, because the cluster doesn't exist yet. The deploy creates the cluster first.
-- Turn nginx on (https://nginx.titusefferian.dev) in a later PR, when the cluster's deploy has finished: set
-  `NGINX_ENABLED` to `true`. `kubernetes_manifest` needs a running cluster that CI can access, even to plan. Synth
-  fails if `EKS_ENABLED` is `false`.
+  logs, set only `EKS_ENABLED`. In that PR the plans for `nginx` and `nifi` fail with "couldn't find resource",
+  even with both off, because the cluster doesn't exist yet. The deploy creates the cluster first.
+- Turn nginx (https://nginx.titusefferian.dev) or NiFi (https://nifi.titusefferian.dev) on in a later PR, when the
+  cluster's deploy has finished: set `NGINX_ENABLED` or `NIFI_ENABLED` to `true`. `kubernetes_manifest` needs a
+  running cluster that CI can access, even to plan. Synth fails if `EKS_ENABLED` is `false`.
 - Delete everything in three PRs. The owner approves each step by merging it. Merge the next one only when the
   deploy of the one before has finished:
-  1. Set `NGINX_ENABLED` to `false`. This deletes nginx, its load balancer, certificate and DNS records.
+  1. Set `NGINX_ENABLED` and `NIFI_ENABLED` to `false`. This deletes both, with their load balancers,
+     certificates and DNS records. NiFi's flows, data and secrets are gone for good, so first download the flows
+     you want to keep. Turning NiFi on again starts an empty one with a new password.
   2. If other workloads ran on the cluster, first delete their LoadBalancer Services, Ingresses and
      PersistentVolumeClaims with kubectl, because Terraform does not know about them. Then set `EKS_ENABLED`
      to `false`. This destroys the cluster and its network. The log group `/aws/eks/playground/cluster` stays.
   3. Set `EKS_LOGS_ENABLED` to `false`. This deletes the log group and its logs.
-- Never do steps 1 and 2 in one PR. The `nginx` stack then can't reach the cluster, so its plan and deploy fail,
-  and `eks` isn't deployed: the cluster and nginx keep running. To recover, set `EKS_ENABLED` back to `true`
-  and leave `NGINX_ENABLED` off, which is step 1.
+- Never do steps 1 and 2 in one PR. The `nginx` and `nifi` stacks then can't reach the cluster, so their plans and
+  deploys fail, and `eks` isn't deployed: the cluster, nginx and NiFi keep running. To recover, set `EKS_ENABLED`
+  back to `true` and leave `NGINX_ENABLED` and `NIFI_ENABLED` off, which is step 1.
 - Never do steps 2 and 3 in one PR. EKS can send logs for minutes after the cluster is gone. If the log group is
   already deleted, EKS creates it again, and turning the cluster on fails the next time.
 - If logs were already off, step 2 deletes the log group too, and step 3 is not needed.
 
 The deletion depends on these things in the code:
 
-- `main.ts` always creates the `eks` and `nginx` stacks, even with every switch off. CI only deploys stacks that
-  exist, so it would never destroy a skipped one.
+- `main.ts` always creates the `eks`, `nginx` and `nifi` stacks, even with every switch off. CI only deploys stacks
+  that exist, so it would never destroy a skipped one. While the cluster is on, a stack that is off also keeps its
+  providers, because Terraform needs them to delete what is left.
 - In `stack/aws/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
   the log group before the cluster and delete it after.
-- In `stack/k8s/nginx-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are plain text. It makes
-  Terraform delete the Ingress, and with it the load balancer, before the rest.
-- `stack/k8s/nginx-stack.ts` also sets which stack goes first, because `cdktn deploy` uses the same order when it
-  destroys. While the cluster is on, `eks` goes first. When it's off, `nginx` does.
+- In `stack/k8s/nginx-stack.ts` and `nifi-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are
+  plain text. It makes Terraform delete the Ingress, and with it the load balancer, before the IngressClass and the
+  namespace.
+- `stack/k8s/workload.ts` sets which stack goes first, because `cdktn deploy` uses the same order when it destroys.
+  While the cluster is on, `eks` goes first. When it's off, `nginx` and `nifi` do.
+- NiFi's volumes are deleted with its namespace, not with its StatefulSet: Terraform may have to replace that one, and
+  the data must survive it. `dependsOn` keeps their StorageClass until the namespace is gone.
+- NiFi's secrets have a `recoveryWindowInDays` of 0. Otherwise AWS keeps their names for 30 days, and turning NiFi on
+  again fails.
+
+## NiFi
+
+Three nodes form a cluster at https://nifi.titusefferian.dev. The deploy doesn't wait for them, and they need a few
+minutes to start. Log in as `admin`, with the password that this prints:
+
+`aws secretsmanager get-secret-value --region ap-northeast-1 --secret-id nifi/admin-password --query SecretString --output text`
+
+To replace the password, give `admin-password` in `stack/k8s/nifi-stack.ts` the option `secretStringWoVersion: "1"`,
+and raise that number each time after that. When the deploy has finished, restart the pods with
+`kubectl rollout restart statefulset/nifi -n nifi`, because they only read the password when they start. Never do this
+with `sensitive-props-key`: NiFi encrypts the passwords in its saved flow with it, and couldn't load that flow anymore.
+
+Why the code in `stack/k8s/nifi-stack.ts` and `nifi-chart.ts` is the way it is:
+
+- This repo is public, and so are its plans. The values of the secrets are in no plan and not in the state: Terraform
+  only passes them on to Secrets Manager, and each pod fetches them when it starts. Don't put one in an environment
+  variable, a manifest or a Kubernetes Secret.
+- The nodes share one key and one certificate. Terraform makes a new key in every run, but only saves it when
+  `KEY_VERSION` changes. So raise that number in every PR that changes the certificate, or the two don't match. After
+  that deploy, delete all pods at once with `kubectl delete pods -n nifi -l app=nifi`. One by one doesn't work, because
+  a node with the new certificate can't join nodes with the old one. Without `computedFields` on the ConfigMap, such a
+  deploy would fail.
+- A pod only gets access to the secrets if EKS already knows its role when it creates the pod. The `time_sleep`
+  before the StatefulSet makes sure of that.
+- All nodes run in one zone, because an EBS volume can't follow its pod to another one.
+- `nifi.bored.yield.duration` is 1 second, not NiFi's default of 10 milliseconds. Some processors, such as ListS3 and
+  QueryDatabaseTable, only run on the primary node. Before every try, the other nodes ask Kubernetes which node that
+  is, and EKS logs each request: with the default, one such processor makes about 350 GB of logs a month. So an idle
+  processor can take up to a second to notice new data. Give a processor that only runs on the primary node a run
+  schedule of some seconds, never `0 sec`, because every run is a logged request too.
+- A login only works on the node that issued it, so the load balancer keeps every user on one node (`stickiness`).
+- The health checks use port 52020. On 8443 NiFi only answers requests for its own names, and the load balancer's
+  checks don't use one. The readiness probe reads the answer's text, because NiFi also says 200 while a node is still
+  connecting to the others.
+- The start command writes shell variables as `$NAME`. Terraform would replace `${NAME}`.
+- No ID in a stack may be another one plus a dash, like `service` and `service-account`. cdktn garbles the longer one
+  in its log, and `ci/report.ts` then leaves the line out.

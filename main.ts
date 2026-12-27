@@ -1,5 +1,5 @@
 import { App } from "cdktn";
-import { EKS_ENABLED, EKS_LOGS_ENABLED, NGINX_ENABLED } from "./config/toggles";
+import { EKS_ENABLED, EKS_LOGS_ENABLED, NGINX_ENABLED, NIFI_ENABLED } from "./config/toggles";
 import { BackboneStack } from "./stack/aws/backbone-stack";
 import { EksStack } from "./stack/aws/eks-stack";
 import { LiveAccountStack } from "./stack/aws/live-account-stack";
@@ -7,6 +7,7 @@ import { LiveAmplifyStack } from "./stack/aws/live-amplify-stack";
 import { LiveDnsStack } from "./stack/aws/live-dns-stack";
 import { LiveSsoStack } from "./stack/aws/live-sso-stack";
 import { NginxStack } from "./stack/k8s/nginx-stack";
+import { NifiStack } from "./stack/k8s/nifi-stack";
 
 const app = new App();
 new BackboneStack(app, "backbone");
@@ -16,4 +17,5 @@ new LiveAmplifyStack(app, "live-amplify");
 new LiveDnsStack(app, "live-dns");
 new LiveSsoStack(app, "live-sso");
 new NginxStack(app, "nginx", { eks, clusterEnabled: EKS_ENABLED, enabled: NGINX_ENABLED });
+new NifiStack(app, "nifi", { eks, clusterEnabled: EKS_ENABLED, enabled: NIFI_ENABLED });
 app.synth();

@@ -5,6 +5,7 @@ import "cdktn/lib/testing/adapters/jest"; // Load types for expect matchers
 
 const mockEksStack = jest.fn();
 const mockNginxStack = jest.fn();
+const mockNifiStack = jest.fn();
 jest.mock("cdktn", () => ({ App: jest.fn(() => ({ synth: jest.fn() })) }));
 jest.mock("../stack/aws/backbone-stack", () => ({ BackboneStack: jest.fn() }));
 jest.mock("../stack/aws/eks-stack", () => ({ EksStack: mockEksStack }));
@@ -13,6 +14,7 @@ jest.mock("../stack/aws/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn(
 jest.mock("../stack/aws/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
 jest.mock("../stack/aws/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
 jest.mock("../stack/k8s/nginx-stack", () => ({ NginxStack: mockNginxStack }));
+jest.mock("../stack/k8s/nifi-stack", () => ({ NifiStack: mockNifiStack }));
 
 describe("My CDKTN Application", () => {
   // The tests below are example tests, you can find more information at
@@ -20,21 +22,23 @@ describe("My CDKTN Application", () => {
   it.todo("should be tested");
 
   // If two were swapped, turning the cluster off could leave it running.
-  // Every combination but nginx without a cluster, which NginxStack refuses.
+  // Any two switches differ in at least one row. A workload without a cluster isn't here, because
+  // its stack refuses that.
   it.each([
-    [true, true, true],
-    [true, true, false],
-    [true, false, true],
-    [true, false, false],
-    [false, true, false],
-    [false, false, false],
+    { cluster: true, logs: true, nginx: true, nifi: true },
+    { cluster: true, logs: true, nginx: false, nifi: false },
+    { cluster: true, logs: false, nginx: true, nifi: false },
+    { cluster: true, logs: false, nginx: false, nifi: true },
+    { cluster: false, logs: true, nginx: false, nifi: false },
+    { cluster: false, logs: false, nginx: false, nifi: false },
   ])(
-    "creates the EKS and nginx stacks, EKS_ENABLED = %s, EKS_LOGS_ENABLED = %s, NGINX_ENABLED = %s",
-    (cluster, logs, nginx) => {
+    "gives each stack its own switch: cluster $cluster, logs $logs, nginx $nginx, NiFi $nifi",
+    ({ cluster, logs, nginx, nifi }) => {
       jest.doMock("../config/toggles", () => ({
         EKS_ENABLED: cluster,
         EKS_LOGS_ENABLED: logs,
         NGINX_ENABLED: nginx,
+        NIFI_ENABLED: nifi,
       }));
       jest.isolateModules(() => require("../main"));
       expect(mockEksStack.mock.calls).toEqual([
@@ -44,18 +48,23 @@ describe("My CDKTN Application", () => {
       expect(mockNginxStack.mock.calls).toEqual([
         [expect.anything(), "nginx", { eks, clusterEnabled: cluster, enabled: nginx }],
       ]);
-      expect(mockNginxStack.mock.calls[0][2].eks).toBe(eks); // To toEqual, all mocks are equal.
+      expect(mockNifiStack.mock.calls).toEqual([
+        [expect.anything(), "nifi", { eks, clusterEnabled: cluster, enabled: nifi }],
+      ]);
+      // To toEqual, all mocks are equal.
+      expect(mockNginxStack.mock.calls[0][2].eks).toBe(eks);
+      expect(mockNifiStack.mock.calls[0][2].eks).toBe(eks);
     },
   );
 
   // Update this when you change a switch.
-  it("turns the EKS cluster and its logs on, and nginx off", () => {
-    jest.dontMock("../config/toggles"); // The tests above mock it.
-    jest.isolateModules(() => require("../main"));
-    expect(mockEksStack.mock.calls).toEqual([[expect.anything(), "eks", { enabled: true, logs: true }]]);
-    expect(mockNginxStack.mock.calls).toEqual([
-      [expect.anything(), "nginx", { eks: expect.anything(), clusterEnabled: true, enabled: false }],
-    ]);
+  it("turns the EKS cluster, its logs and NiFi on, and nginx off", () => {
+    expect(jest.requireActual("../config/toggles")).toEqual({
+      EKS_ENABLED: true,
+      EKS_LOGS_ENABLED: true,
+      NGINX_ENABLED: false,
+      NIFI_ENABLED: true,
+    });
   });
 
   // // All Unit tests test the synthesised terraform code, it does not create real-world resources

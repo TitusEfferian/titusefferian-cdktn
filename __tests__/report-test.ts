@@ -5,6 +5,7 @@ import {
   isDeployedByCi,
   planReport,
   safeLine,
+  shortenPlan,
   summarizeChanges,
   type PlanResult,
   type TerraformPlan,
@@ -62,6 +63,16 @@ describe("appliedChanges", () => {
   ])("%s", (stack, expected) => {
     expect(appliedChanges(log, stack)).toBe(expected);
   });
+
+  it("keeps the workloads apart, though they have the same kinds of resources", () => {
+    const log = [
+      "nginx  Apply complete! Resources: 0 added, 0 changed, 0 destroyed.",
+      "nifi  kubernetes_manifest.namespace (namespace): Creating...",
+      "Apply complete! Resources: 27 added, 0 changed, 0 destroyed.",
+    ].join("\n");
+    expect(appliedChanges(log, "nginx")).toBe("0 added, 0 changed, 0 destroyed");
+    expect(appliedChanges(log, "nifi")).toBe("27 added, 0 changed, 0 destroyed");
+  });
 });
 
 describe("safeLine", () => {
@@ -69,15 +80,25 @@ describe("safeLine", () => {
     const line = "eks  aws_cloudwatch_log_group.logs (logs): Destroying...";
     expect(safeLine(`${line} [id=/aws/eks/playground/cluster]`)).toBe(line);
   });
+
+  it.each([
+    "nifi  module.node-key.aws_secretsmanager_secret.this[0]: Creation complete after 1s",
+    "tls_self_signed_cert.node-certificate (node-certificate): Creation complete after 0s",
+    "nifi  time_sleep.pod-identity-ready (pod-identity-ready): Still creating...",
+  ])("shows the progress of every kind of resource that NiFi has: %s", (line) => {
+    expect(safeLine(`${line} [id=1234]`)).toBe(line);
+  });
 });
 
 describe("isDeployedByCi", () => {
   it.each([
     ["eks", true],
     ["nginx", true],
+    ["nifi", true],
     ["live-dns", true],
     ["backbone", false],
     ["nginx-2", false],
+    ["nifi-2", false],
   ])("%s: %s", (stack, expected) => {
     expect(isDeployedByCi(stack)).toBe(expected);
   });
@@ -138,6 +159,280 @@ describe("errorExcerpt", () => {
     ],
   ])("%s", (_name, log, expected) => {
     expect(errorExcerpt(log)).toBe(expected);
+  });
+});
+
+// All plans but the replacement are what Terraform really prints.
+describe("shortenPlan", () => {
+  const leftOut = (sign: string) =>
+    `      ${sign} object   = (left out, because it repeats the manifest)`;
+  const ingressClass = `      + object   = {
+          + apiVersion = "networking.k8s.io/v1"
+          + kind       = "IngressClass"
+          + metadata   = {
+              + annotations                = (known after apply)
+              + creationTimestamp          = (known after apply)
+              + deletionGracePeriodSeconds = (known after apply)
+              + deletionTimestamp          = (known after apply)
+              + finalizers                 = (known after apply)
+              + generateName               = (known after apply)
+              + generation                 = (known after apply)
+              + labels                     = (known after apply)
+              + managedFields              = (known after apply)
+              + name                       = "nifi"
+              + namespace                  = (known after apply)
+              + ownerReferences            = (known after apply)
+              + resourceVersion            = (known after apply)
+              + selfLink                   = (known after apply)
+              + uid                        = (known after apply)
+            }
+          + spec       = {
+              + controller = "eks.amazonaws.com/alb"
+              + parameters = {
+                  + apiGroup  = (known after apply)
+                  + kind      = (known after apply)
+                  + name      = (known after apply)
+                  + namespace = (known after apply)
+                  + scope     = (known after apply)
+                }
+            }
+        }`;
+  const serviceAccount = `      + object   = {
+          + apiVersion                   = "v1"
+          + automountServiceAccountToken = (known after apply)
+          + imagePullSecrets             = (known after apply)
+          + kind                         = "ServiceAccount"
+          + metadata                     = {
+              + annotations                = (known after apply)
+              + creationTimestamp          = (known after apply)
+              + deletionGracePeriodSeconds = (known after apply)
+              + deletionTimestamp          = (known after apply)
+              + finalizers                 = (known after apply)
+              + generateName               = (known after apply)
+              + generation                 = (known after apply)
+              + labels                     = (known after apply)
+              + managedFields              = (known after apply)
+              + name                       = "nifi"
+              + namespace                  = "nifi"
+              + ownerReferences            = (known after apply)
+              + resourceVersion            = (known after apply)
+              + selfLink                   = (known after apply)
+              + uid                        = (known after apply)
+            }
+          + secrets                      = (known after apply)
+        }`;
+  const created = (first: string, second: string) => `
+Terraform will perform the following actions:
+
+  # kubernetes_manifest.alb-class will be created
+  + resource "kubernetes_manifest" "alb-class" {
+      + manifest = {
+          + apiVersion = "networking.k8s.io/v1"
+          + kind       = "IngressClass"
+          + metadata   = {
+              + name = "nifi"
+            }
+          + spec       = {
+              + controller = "eks.amazonaws.com/alb"
+            }
+        }
+${first}
+    }
+
+  # kubernetes_manifest.service-account will be created
+  + resource "kubernetes_manifest" "service-account" {
+      + manifest = {
+          + apiVersion = "v1"
+          + kind       = "ServiceAccount"
+          + metadata   = {
+              + name      = "nifi"
+              + namespace = "nifi"
+            }
+        }
+${second}
+    }
+
+  # time_sleep.pod-identity-ready will be created
+  + resource "time_sleep" "pod-identity-ready" {
+      + create_duration = "30s"
+      + id              = (known after apply)
+    }
+
+Plan: 3 to add, 0 to change, 0 to destroy.
+`;
+
+  const oldNamespace = `      - object   = {
+          - apiVersion = "v1"
+          - kind       = "Namespace"
+          - metadata   = {
+              - annotations                = null
+              - creationTimestamp          = null
+              - deletionGracePeriodSeconds = null
+              - deletionTimestamp          = null
+              - finalizers                 = null
+              - generateName               = null
+              - generation                 = null
+              - labels                     = {
+                  - "kubernetes.io/metadata.name" = "nifi"
+                }
+              - managedFields              = null
+              - name                       = "nifi"
+              - namespace                  = null
+              - ownerReferences            = null
+              - resourceVersion            = null
+              - selfLink                   = null
+              - uid                        = null
+            }
+          - spec       = {
+              - finalizers = [
+                  - "kubernetes",
+                ]
+            }
+        } -> null`;
+  const oldServiceAccount = `      - object   = {
+          - apiVersion                   = "v1"
+          - automountServiceAccountToken = null
+          - imagePullSecrets             = null
+          - kind                         = "ServiceAccount"
+          - metadata                     = {
+              - annotations                = null
+              - creationTimestamp          = null
+              - deletionGracePeriodSeconds = null
+              - deletionTimestamp          = null
+              - finalizers                 = null
+              - generateName               = null
+              - generation                 = null
+              - labels                     = null
+              - managedFields              = null
+              - name                       = "nifi"
+              - namespace                  = "nifi"
+              - ownerReferences            = null
+              - resourceVersion            = null
+              - selfLink                   = null
+              - uid                        = null
+            }
+          - secrets                      = null
+        } -> null`;
+  const deleted = (first: string, second: string) => `
+Terraform will perform the following actions:
+
+  # kubernetes_manifest.namespace will be destroyed
+  # (because kubernetes_manifest.namespace is not in configuration)
+  - resource "kubernetes_manifest" "namespace" {
+      - manifest = {
+          - apiVersion = "v1"
+          - kind       = "Namespace"
+          - metadata   = {
+              - name = "nifi"
+            }
+        } -> null
+${first}
+    }
+
+  # kubernetes_manifest.service-account will be destroyed
+  # (because kubernetes_manifest.service-account is not in configuration)
+  - resource "kubernetes_manifest" "service-account" {
+      - manifest = {
+          - apiVersion = "v1"
+          - kind       = "ServiceAccount"
+          - metadata   = {
+              - name      = "nifi"
+              - namespace = "nifi"
+            }
+        } -> null
+${second}
+    }
+
+  # time_sleep.pod-identity-ready will be destroyed
+  # (because time_sleep.pod-identity-ready is not in configuration)
+  - resource "time_sleep" "pod-identity-ready" {
+      - create_duration = "1s" -> null
+      - id              = "2026-12-27T12:39:37Z" -> null
+    }
+
+Plan: 0 to add, 0 to change, 3 to destroy.
+`;
+
+  // Objects go on after their first inner brace, so ending there would show.
+  it("leaves out only the copy of each new Kubernetes object, and says so", () => {
+    const plan = shortenPlan(created(ingressClass, serviceAccount));
+    expect(plan).toBe(created(leftOut("+"), leftOut("+")));
+  });
+
+  it("does the same for objects that are deleted", () => {
+    const plan = shortenPlan(deleted(oldNamespace, oldServiceAccount));
+    expect(plan).toBe(deleted(leftOut("-"), leftOut("-")));
+  });
+
+  it.each([
+    // Somebody scaled NiFi with kubectl. The plan shows it nowhere else.
+    [
+      "a change that was made by hand",
+      `
+  # kubernetes_manifest.stateful-set will be updated in-place
+  ~ resource "kubernetes_manifest" "stateful-set" {
+      ~ object   = {
+          ~ spec       = {
+              ~ replicas                             = 2 -> 3
+                # (10 unchanged attributes hidden)
+            }
+            # (3 unchanged attributes hidden)
+        }
+        # (1 unchanged attribute hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+`,
+    ],
+    [
+      "an object that is replaced",
+      `
+  # kubernetes_manifest.config must be replaced
+-/+ resource "kubernetes_manifest" "config" {
+      ~ object   = {
+          - apiVersion = "v1"
+          - kind       = "ConfigMap"
+          - metadata   = {
+              - name = "nifi"
+            }
+        } -> (known after apply)
+        # (1 unchanged attribute hidden)
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+`,
+    ],
+    [
+      "a plan without Kubernetes objects",
+      `
+  # aws_route53_record.record will be created
+  + resource "aws_route53_record" "record" {
+      + allow_overwrite = (known after apply)
+      + fqdn            = (known after apply)
+      + id              = (known after apply)
+      + name            = "nifi.titusefferian.dev"
+      + type            = "A"
+      + zone_id         = "Z0915032XZOAG0XGWHL5"
+
+      + alias {
+          + evaluate_target_health = false
+          + name                   = (known after apply)
+          + zone_id                = "Z14GRHDCWA56QT"
+        }
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+`,
+    ],
+  ])("doesn't touch %s", (_name, plan) => {
+    expect(shortenPlan(plan)).toBe(plan);
+  });
+
+  it("shortens the plan in the comment, or the end of a long one is cut off", () => {
+    const plan = created(ingressClass, serviceAccount);
+    const result = { status: "planned", stack: "nifi", changes: "3 to add", plan } as const;
+    const markdown = planReport({ commit: "abc", url: "https://example.com" }, [result]);
+    expect(markdown).toContain(created(leftOut("+"), leftOut("+")));
   });
 });
 
