@@ -1,5 +1,5 @@
 import { Chart } from "cdk8s";
-import { k8s } from "cdk8s-plus-37"; // 37 is for Kubernetes 1.37 and up: never newer than the cluster.
+import { k8s } from "cdk8s-plus-37";
 import { Construct } from "constructs";
 
 const NAME = "nginx";
@@ -12,9 +12,7 @@ interface NginxChartProps {
   certificateArn: string;
 }
 
-/** The Kubernetes objects of nginx, which serves its default welcome page. */
 export class NginxChart extends Chart {
-  // Not "namespace": Chart has a property with that name, which must stay empty (see below).
   readonly namespaceObject: k8s.KubeNamespace;
   readonly deployment: k8s.KubeDeployment;
   readonly service: k8s.KubeService;
@@ -22,8 +20,6 @@ export class NginxChart extends Chart {
   readonly ingress: k8s.KubeIngress;
 
   constructor(scope: Construct, id: string, { host, certificateArn }: NginxChartProps) {
-    // No namespace here: cdk8s would also put it on the Namespace and the IngressClass, and the
-    // Terraform provider rejects that. Every object gets a name, or cdk8s makes one up with a hash.
     super(scope, id);
 
     this.namespaceObject = new k8s.KubeNamespace(this, "namespace", { metadata: { name: NAME } });
@@ -65,7 +61,6 @@ export class NginxChart extends Chart {
       },
     });
 
-    // The load balancer controller is part of EKS Auto Mode, so there is nothing to install.
     this.ingressClass = new k8s.KubeIngressClass(this, "ingress-class", {
       metadata: { name: "alb" },
       spec: { controller: "eks.amazonaws.com/alb" },
