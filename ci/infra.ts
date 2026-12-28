@@ -98,7 +98,11 @@ async function plan(run: Run): Promise<Outcome> {
 }
 
 async function deploy(run: Run): Promise<Outcome> {
-  const { ok, log } = await cdktn('deploy "live-*" eks nginx nifi --auto-approve');
+  const { ok, log } = await cdktn(
+    run.pipeline === "Vercel"
+      ? "deploy vercel --auto-approve"
+      : 'deploy "live-*" eks nginx nifi --auto-approve',
+  );
 
   const stacks = stackNames().filter(isDeployedByCi);
   const results = stacks.map((stack): DeployResult => {
@@ -112,20 +116,24 @@ async function deploy(run: Run): Promise<Outcome> {
   return { ok, markdown: deployReport(run, results, error) };
 }
 
-async function main(command: string | undefined): Promise<void> {
+async function main(command: string | undefined, pipeline: string | undefined): Promise<void> {
+  const usage = "Usage: npx tsx ci/infra.ts plan|deploy [vercel]";
+  if (pipeline !== undefined && pipeline !== "vercel") throw new Error(usage);
+
   const resultFile = join(env("RUNNER_TEMP"), "result.md");
   const run: Run = { commit: env("COMMIT"), url: runUrl() };
+  if (pipeline) run.pipeline = "Vercel";
 
   let outcome: Outcome;
   if (command === "plan") outcome = await plan(run);
   else if (command === "deploy") outcome = await deploy(run);
-  else throw new Error("Usage: npx tsx ci/infra.ts plan|deploy");
+  else throw new Error(usage);
 
   writeFileSync(resultFile, outcome.markdown);
   if (!outcome.ok) process.exitCode = 1;
 }
 
-main(process.argv[2]).catch((error: unknown) => {
+main(process.argv[2], process.argv[3]).catch((error: unknown) => {
   console.error(error);
   process.exitCode = 1;
 });

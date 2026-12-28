@@ -4,9 +4,9 @@ const WRAPPER_BYTES = 500;
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
 const PRIVATE_STACKS = ["live-amplify"];
 
-const CI_STACK = "(?:eks|nginx|nifi|live-[a-z0-9-]+)";
+const CI_STACK = "(?:eks|nginx|nifi|vercel|live-[a-z0-9-]+)";
 
-const TYPE = "(?:aws|kubernetes|time|tls)_[a-z0-9_]+";
+const TYPE = "(?:aws|kubernetes|time|tls|vercel)_[a-z0-9_]+";
 const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*${TYPE}\.[\w-]+(?:\[\d+\])?`;
 const RESOURCE = String.raw`(${ADDRESS})(?: \([\w-]+\))?`; // cdktn adds the construct's name.
 const APPLIED = String.raw`\d+ (?:imported|added)(?:, \d+ (?:added|changed|destroyed))*`;
@@ -27,6 +27,7 @@ const FAILED_RESOURCE = new RegExp(`^ *with ${RESOURCE},$`, "gm");
 export interface Run {
   commit: string;
   url: string;
+  pipeline?: "Vercel"; // The AWS pipeline has no name in its titles.
 }
 
 export type PlanResult =
@@ -152,8 +153,9 @@ function deployRow(result: DeployResult): string[] {
     : [stack, "❌ Not finished", "—"];
 }
 
-function heading(title: string, run: Run): string {
-  return `### ${title}\n\nCommit ${run.commit} · [See the run](${run.url})\n\n`;
+function heading(icon: string, title: string, run: Run): string {
+  const name = run.pipeline ? `${run.pipeline}: ` : "";
+  return `### ${icon} ${name}${title}\n\nCommit ${run.commit} · [See the run](${run.url})\n\n`;
 }
 
 function table(columns: string[], rows: string[][]): string {
@@ -205,9 +207,9 @@ export function shortenPlan(plan: string): string {
 
 export function planReport(run: Run, results: PlanResult[]): string {
   const failed = results.some((result) => result.status === "failed");
-  const title = failed ? "❌ Terraform plan failed" : "✅ Terraform plan";
+  const [icon, title] = failed ? ["❌", "Terraform plan failed"] : ["✅", "Terraform plan"];
   const columns = ["Stack", "Result", "Changes", "Deployed"];
-  let markdown = heading(title, run) + table(columns, results.map(planRow));
+  let markdown = heading(icon, title, run) + table(columns, results.map(planRow));
 
   results.forEach((result, index) => {
     const plansLeft = results.length - index;
@@ -219,9 +221,9 @@ export function planReport(run: Run, results: PlanResult[]): string {
 }
 
 export function deployReport(run: Run, results: DeployResult[], error?: string): string {
-  const title = error === undefined ? "✅ Deployed" : "❌ Deploy failed";
+  const [icon, title] = error === undefined ? ["✅", "Deployed"] : ["❌", "Deploy failed"];
   const columns = ["Stack", "Result", "Changes"];
-  let markdown = heading(title, run) + table(columns, results.map(deployRow));
+  let markdown = heading(icon, title, run) + table(columns, results.map(deployRow));
 
   if (error !== undefined) {
     markdown += "\nAnything changed before the error stays changed.\n";

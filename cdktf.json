@@ -8,7 +8,13 @@
     "terraform": ">=1.11.0"
   },
   "sendUsageTelemetry": "false",
-  "terraformProviders": [],
+  "terraformProviders": [
+    {
+      "name": "vercel",
+      "source": "vercel/vercel",
+      "version": "5.34.0"
+    }
+  ],
   "terraformModules": [
     {
       "name": "s3-bucket",
