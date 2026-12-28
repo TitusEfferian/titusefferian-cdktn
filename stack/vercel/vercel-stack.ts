@@ -5,7 +5,6 @@ import { ProjectDomain } from "../../.gen/providers/vercel/project-domain";
 import { VercelProvider } from "../../.gen/providers/vercel/provider";
 import { addStateBackend } from "../state-backend";
 
-// Vercel's docs say that these IDs aren't secret.
 const TEAM_ID = "team_LZLj9HlRCNBUcO6DR5PKLJkt";
 const PROJECT_ID = "prj_SpjnI45ceAx2AZ4vB20w9gnTym4F";
 const IMPORT_ID = `${TEAM_ID}/${PROJECT_ID}`;
@@ -15,11 +14,9 @@ const DOMAINS = {
   "short-domain": "p5-geometry-visualization.vercel.app",
 };
 
-// Only the settings: the site itself is deployed with the Vercel CLI.
 export class VercelStack extends TerraformStack {
   constructor(scope: Construct, id: string) {
     super(scope, id);
-    // The team belongs only here. A teamId on a resource can make Terraform replace it.
     new VercelProvider(this, "vercel", { team: TEAM_ID });
     addStateBackend(this);
     const lifecycle = { preventDestroy: true };
@@ -29,7 +26,6 @@ export class VercelStack extends TerraformStack {
       framework: "vite",
       outputDirectory: "dist/client",
       nodeVersion: "24.x",
-      // Vercel's API calls this all_except_custom_domains.
       vercelAuthentication: { deploymentType: "standard_protection_new" },
       lifecycle,
     });

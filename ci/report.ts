@@ -27,7 +27,7 @@ const FAILED_RESOURCE = new RegExp(`^ *with ${RESOURCE},$`, "gm");
 export interface Run {
   commit: string;
   url: string;
-  pipeline?: "Vercel"; // The AWS pipeline has no name in its titles.
+  pipeline?: "Vercel";
 }
 
 export type PlanResult =
