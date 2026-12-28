@@ -13,6 +13,7 @@ const IMPORT_ID = `${TEAM_ID}/${PROJECT_ID}`;
 const DOMAINS = {
   "default-domain": "p5-okumura-geometry-visualization.vercel.app",
   "short-domain": "p5-geometry-visualization.vercel.app",
+  "custom-domain": GEOMETRY_DOMAIN,
 };
 
 export class VercelStack extends TerraformStack {
@@ -37,10 +38,5 @@ export class VercelStack extends TerraformStack {
         `${IMPORT_ID}/${domain}`,
       );
     }
-    new ProjectDomain(this, "custom-domain", {
-      projectId: project.id,
-      domain: GEOMETRY_DOMAIN,
-      lifecycle,
-    });
   }
 }

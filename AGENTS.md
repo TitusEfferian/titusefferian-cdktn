@@ -118,6 +118,9 @@ doesn't deploy the site: that still happens with the Vercel CLI.
 - The site is also at https://p5-geometry.titusefferian.dev. The name is in `utils/domains.ts`, the DNS record in
   `stack/aws/live-dns-stack.ts`, and the domain in the Vercel stack. The record's target is specific to this project:
   it comes from the project's domain settings in Vercel.
+- CI can't add a new custom domain: Vercel refused its OIDC login in PR #48. So the owner first adds the domain with
+  `vercel domains add <domain> <project>`. Then a PR adds it to `DOMAINS` in the Vercel stack, which imports it. Add the
+  DNS record in that PR or later, never before, so that it doesn't point at a name that others could claim.
 - To remove that domain, delete the DNS record first, and the Vercel domain in a later PR, when the first deploy has
   finished. Otherwise the record would for a while point at a name that others could claim.
 

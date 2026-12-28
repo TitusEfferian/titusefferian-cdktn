@@ -55,17 +55,18 @@ describe("VercelStack", () => {
         to: "vercel_project_domain.short-domain",
         id: `${PROJECT}/p5-geometry-visualization.vercel.app`,
       },
+      {
+        to: "vercel_project_domain.custom-domain",
+        id: `${PROJECT}/p5-geometry.titusefferian.dev`,
+      },
     ]);
   });
 
-  it("only creates the custom domain, and has an import for every other resource", () => {
+  it("has an import for every resource, because CI can't create a domain", () => {
     const addresses = Object.entries<object>(resource).flatMap(([type, resources]) =>
       Object.keys(resources).map((id) => `${type}.${id}`),
     );
-    const imported = imports.map(({ to }: { to: string }) => to);
-    expect(addresses.filter((address) => !imported.includes(address))).toEqual([
-      "vercel_project_domain.custom-domain",
-    ]);
+    expect(imports.map(({ to }: { to: string }) => to).sort()).toEqual(addresses.sort());
   });
 
   // The provider block has no token, because this repo is public. CI passes one on.
