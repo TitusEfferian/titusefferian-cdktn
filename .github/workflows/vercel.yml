@@ -20,7 +20,6 @@ on:
 concurrency: vercel-${{ github.ref }}
 jobs:
   vercel:
-    # PRs from forks and Dependabot can't log in to AWS and Vercel.
     if: >-
       github.event_name == 'push' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
@@ -31,7 +30,7 @@ jobs:
       pull-requests: read
       id-token: write
     env:
-      CDKTF_APP: npx tsx vercel.ts # Instead of the app in cdktf.json, which has the AWS stacks.
+      CDKTF_APP: npx tsx vercel.ts
     outputs:
       pr: ${{ steps.merged.outputs.pr }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -55,7 +54,6 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::588497192517:role/${{ github.event_name == 'push' && 'ci-deploy' || 'ci-plan' }}
           aws-region: ap-northeast-1
-          # AWS only holds the state here. Without this, a deploy would be an admin of the account.
           inline-session-policy: >-
             {
               "Version": "2012-10-17",
@@ -77,9 +75,8 @@ jobs:
                 }
               ]
             }
-      # Vercel's OIDC policies check GitHub's token, so there is no Vercel token to store.
       - name: Plan or deploy
-        shell: bash # Fails if any command in a pipe fails, unlike the default.
+        shell: bash
         env:
           COMMAND: ${{ github.event_name == 'push' && 'deploy' || 'plan' }}
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
