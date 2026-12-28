@@ -6,7 +6,7 @@ on:
       - .github/workflows/vercel.yml
       - vercel.ts
       - stack/vercel/**
-      - stack/state-backend.ts
+      - utils/**
       - ci/**
       - cdktf.json
       - package.json

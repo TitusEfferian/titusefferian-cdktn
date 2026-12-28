@@ -27,7 +27,9 @@ prior CDKTF knowledge.
     [cdk8s](https://cdk8s.io), and the stack passes each one to a `kubernetes_manifest` resource, so Terraform
     applies them. A cdk8s chart isn't a Helm chart. `workload.ts` holds the code that these stacks share.
   - `stack/vercel/`: the Vercel stack, which has no AWS resources
-  - `stack/state-backend.ts`: keeps the state of every stack, also the Vercel one, in the same S3 bucket
+- `utils/`: functions and constants that more than one place needs and that aren't stacks; put new shared helpers here.
+  `state-backend.ts` keeps the state of every stack in the same S3 bucket. Code that only the Kubernetes stacks share
+  stays in `stack/k8s/workload.ts`.
 - `ci/`: what the GitHub workflows run; `infra.ts` plans or deploys the stacks, `report.ts` builds the
   Markdown for the PR comment, `pull-request.ts` calls the GitHub API and can't use npm packages
 - `cdktf.json`: project config (language, app command, providers, modules)

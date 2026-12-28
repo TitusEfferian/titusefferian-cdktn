@@ -3,7 +3,7 @@ import { Construct } from "constructs";
 import { Project } from "../../.gen/providers/vercel/project";
 import { ProjectDomain } from "../../.gen/providers/vercel/project-domain";
 import { VercelProvider } from "../../.gen/providers/vercel/provider";
-import { addStateBackend } from "../state-backend";
+import { addStateBackend } from "../../utils/state-backend";
 
 const TEAM_ID = "team_LZLj9HlRCNBUcO6DR5PKLJkt";
 const PROJECT_ID = "prj_SpjnI45ceAx2AZ4vB20w9gnTym4F";

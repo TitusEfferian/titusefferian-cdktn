@@ -14,6 +14,12 @@ describe("vercel.yml", () => {
   });
 });
 
+describe("the paths of vercel.yml", () => {
+  it("include the shared code in utils", () => {
+    expect(workflow).toMatch(/paths: &paths\s+(?:- \S+\s+)*- utils\/\*\*\s/);
+  });
+});
+
 describe("the third-party actions of vercel.yml", () => {
   it("are pinned to a commit", () => {
     const actions = workflow.match(/uses:\s*(?!actions\/)\S+/g) ?? [];

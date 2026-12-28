@@ -1,9 +1,9 @@
 import { TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
-import { ACCOUNT, addStateBackend, REGION } from "../state-backend";
+import { ACCOUNT, addStateBackend, REGION } from "../../utils/state-backend";
 
-export { ACCOUNT, REGION, STATE_BUCKET } from "../state-backend";
+export { ACCOUNT, REGION, STATE_BUCKET } from "../../utils/state-backend";
 export const DNS_ZONE_ID = "Z0915032XZOAG0XGWHL5";
 
 export class AwsStack extends TerraformStack {

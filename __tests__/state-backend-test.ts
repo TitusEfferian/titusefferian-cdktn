@@ -8,7 +8,7 @@ import { LiveDnsStack } from "../stack/aws/live-dns-stack";
 import { LiveSsoStack } from "../stack/aws/live-sso-stack";
 import { NginxStack } from "../stack/k8s/nginx-stack";
 import { NifiStack } from "../stack/k8s/nifi-stack";
-import { addStateBackend } from "../stack/state-backend";
+import { addStateBackend } from "../utils/state-backend";
 
 const createApp = () => Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
 const backendOf = (stack: TerraformStack) =>
