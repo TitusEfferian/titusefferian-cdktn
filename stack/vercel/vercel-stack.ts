@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 import { Project } from "../../.gen/providers/vercel/project";
 import { ProjectDomain } from "../../.gen/providers/vercel/project-domain";
 import { VercelProvider } from "../../.gen/providers/vercel/provider";
+import { GEOMETRY_DOMAIN } from "../../utils/domains";
 import { addStateBackend } from "../../utils/state-backend";
 
 const TEAM_ID = "team_LZLj9HlRCNBUcO6DR5PKLJkt";
@@ -36,5 +37,10 @@ export class VercelStack extends TerraformStack {
         `${IMPORT_ID}/${domain}`,
       );
     }
+    new ProjectDomain(this, "custom-domain", {
+      projectId: project.id,
+      domain: GEOMETRY_DOMAIN,
+      lifecycle,
+    });
   }
 }
