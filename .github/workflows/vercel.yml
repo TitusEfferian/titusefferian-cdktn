@@ -43,14 +43,14 @@ jobs:
         if: github.event_name == 'push'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: node ci/pull-request.ts check-merged
-      - uses: hashicorp/setup-terraform@v4
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
         with: { terraform_version: 1.14.8, terraform_wrapper: false }
       - run: npm ci
       - run: npx cdktn get
       - run: npx tsc --noEmit
       - run: npm test
       - run: npx cdktn synth
-      - uses: aws-actions/configure-aws-credentials@v6
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
         with:
           role-to-assume: arn:aws:iam::588497192517:role/${{ github.event_name == 'push' && 'ci-deploy' || 'ci-plan' }}
           aws-region: ap-northeast-1

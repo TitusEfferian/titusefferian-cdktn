@@ -105,8 +105,9 @@ doesn't deploy the site: that still happens with the Vercel CLI.
   names can't grant access to domains. Saving them in the dashboard's form might change them.
 - Deployment retention isn't managed here: CI's OIDC login can't read it, and Vercel documents no permission for it.
   Change it in the Vercel dashboard.
-- In AWS, the workflow can only use this stack's state and its lock. If the stack's name changes, so must the
-  `inline-session-policy` in `vercel.yml`.
+- In AWS, the workflow's login is limited to this stack's state and its lock. If the stack's name changes, so must the
+  `inline-session-policy` in `vercel.yml`. Code in the job could still request a login for the full role, so the
+  third-party actions are pinned to a commit. Nothing updates them by itself.
 - Never remove the project from the code to stop managing it: Terraform would delete the real project, with its
   deployments and domains. `preventDestroy` doesn't help, because it goes away with the code.
 - This repo is public, and so are its plans. Never put a secret in the code, or in an attribute that the plan or the

@@ -13,3 +13,13 @@ describe("vercel.yml", () => {
     expect(workflow.match(/ci\/infra\.ts .*\S/g)).toEqual(['ci/infra.ts "$COMMAND" vercel']);
   });
 });
+
+describe("the third-party actions of vercel.yml", () => {
+  it("are pinned to a commit", () => {
+    const actions = workflow.match(/uses:\s*(?!actions\/)\S+/g) ?? [];
+    expect(actions.map((action) => action.replace(/@[0-9a-f]{40}$/, "@commit"))).toEqual([
+      "uses: hashicorp/setup-terraform@commit",
+      "uses: aws-actions/configure-aws-credentials@commit",
+    ]);
+  });
+});
