@@ -39,6 +39,7 @@ describe("VercelStack", () => {
           domain: "p5-geometry-visualization.vercel.app",
           lifecycle,
         },
+        "custom-domain": { project_id, domain: "p5-geometry.titusefferian.dev", lifecycle },
       },
     });
   });
@@ -57,11 +58,14 @@ describe("VercelStack", () => {
     ]);
   });
 
-  it("has an import for every resource, or Terraform would create it", () => {
+  it("only creates the custom domain, and has an import for every other resource", () => {
     const addresses = Object.entries<object>(resource).flatMap(([type, resources]) =>
       Object.keys(resources).map((id) => `${type}.${id}`),
     );
-    expect(imports.map(({ to }: { to: string }) => to).sort()).toEqual(addresses.sort());
+    const imported = imports.map(({ to }: { to: string }) => to);
+    expect(addresses.filter((address) => !imported.includes(address))).toEqual([
+      "vercel_project_domain.custom-domain",
+    ]);
   });
 
   // The provider block has no token, because this repo is public. CI passes one on.
