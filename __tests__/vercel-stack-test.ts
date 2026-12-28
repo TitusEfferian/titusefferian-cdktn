@@ -40,15 +40,6 @@ describe("VercelStack", () => {
           lifecycle,
         },
       },
-      vercel_project_deployment_retention: {
-        "deployment-retention": {
-          project_id,
-          expiration_preview: "1m",
-          expiration_production: "1m",
-          expiration_canceled: "1m",
-          expiration_errored: "1m",
-        },
-      },
     });
   });
 
@@ -63,7 +54,6 @@ describe("VercelStack", () => {
         to: "vercel_project_domain.short-domain",
         id: `${PROJECT}/p5-geometry-visualization.vercel.app`,
       },
-      { to: "vercel_project_deployment_retention.deployment-retention", id: PROJECT },
     ]);
   });
 

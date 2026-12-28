@@ -92,8 +92,8 @@ The deletion depends on these things in the code:
 
 ## Vercel
 
-`stack/vercel/vercel-stack.ts` holds the settings, domains and deployment retention of the project
-`p5-okumura-geometry-visualization`. It doesn't deploy the site: that still happens with the Vercel CLI.
+`stack/vercel/vercel-stack.ts` holds the settings and domains of the project `p5-okumura-geometry-visualization`. It
+doesn't deploy the site: that still happens with the Vercel CLI.
 
 - `.github/workflows/vercel.yml` plans and deploys only this stack, and `infra.yml` only the AWS ones. The Vercel
   workflow sets `CDKTF_APP`, which replaces the app in `cdktf.json`. To do the same on your machine:
@@ -101,6 +101,10 @@ The deletion depends on these things in the code:
 - CI has no Vercel token. Vercel trusts GitHub's OIDC token through two Vercel CLI policies, which the owner manages
   in the team's Settings → Build and Deployment → OIDC Policies: a read-only one for PRs, and one that can write for
   `vercel.yml` on `main`. If you rename the workflow or its file, or the stack needs more access, they must change too.
+- Both policies were created with raw `permissions` through `POST /v1/oidc-policies`, because the CLI's `--command`
+  names can't grant access to domains. Saving them in the dashboard's form might change them.
+- Deployment retention isn't managed here: CI's OIDC login can't read it, and Vercel documents no permission for it.
+  Change it in the Vercel dashboard.
 - In AWS, the workflow can only use this stack's state and its lock. If the stack's name changes, so must the
   `inline-session-policy` in `vercel.yml`.
 - Never remove the project from the code to stop managing it: Terraform would delete the real project, with its

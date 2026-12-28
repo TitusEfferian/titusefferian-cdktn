@@ -1,7 +1,6 @@
 import { TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { Project } from "../../.gen/providers/vercel/project";
-import { ProjectDeploymentRetention } from "../../.gen/providers/vercel/project-deployment-retention";
 import { ProjectDomain } from "../../.gen/providers/vercel/project-domain";
 import { VercelProvider } from "../../.gen/providers/vercel/provider";
 import { addStateBackend } from "../state-backend";
@@ -41,14 +40,5 @@ export class VercelStack extends TerraformStack {
         `${IMPORT_ID}/${domain}`,
       );
     }
-
-    // All four, because the provider's defaults differ. 1m is 30 days.
-    new ProjectDeploymentRetention(this, "deployment-retention", {
-      projectId: project.id,
-      expirationPreview: "1m",
-      expirationProduction: "1m",
-      expirationCanceled: "1m",
-      expirationErrored: "1m",
-    }).importFrom(IMPORT_ID);
   }
 }
