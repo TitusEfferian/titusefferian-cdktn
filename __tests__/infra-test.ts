@@ -33,12 +33,12 @@ function fakeCdktn(code: string): void {
   fakeCommand("cdktn", `${note}\n${code}`);
 }
 
-function runInfra(command: string, stacks: string[]) {
+function runInfra(command: string, stacks: string[], ...pipeline: string[]) {
   for (const stack of stacks) {
     mkdirSync(join(folder, "cdktf.out", "stacks", stack), { recursive: true });
   }
   const path = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-  const { status, stdout, stderr } = spawnSync(process.execPath, [TSX, INFRA, command], {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [TSX, INFRA, command, ...pipeline], {
     cwd: folder,
     encoding: "utf8",
     env: {
@@ -200,6 +200,70 @@ ${commitLine}
 `);
     expect(result).toContain("\nbackbone  Error: no access\n");
     expect(result).toContain("\nlive-account  Error: no access\n");
+  });
+});
+
+describe("the Vercel pipeline", () => {
+  it("deploys only the Vercel stack, and says so in the title", () => {
+    fakeCdktn(`
+console.log("vercel  vercel_project.site (site): Importing... [id=team_1/prj_1]");
+console.log("vercel  vercel_project.site (site): Import complete [id=team_1/prj_1]");
+console.log("vercel  Apply complete! Resources: 4 imported, 0 added, 0 changed, 0 destroyed.");
+`);
+
+    const { exitCode, stdout, calls, result } = runInfra("deploy", ["vercel"], "vercel");
+
+    expect(calls).toBe("deploy vercel --auto-approve\n");
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe(`vercel  vercel_project.site (site): Importing...
+vercel  vercel_project.site (site): Import complete
+vercel  Apply complete! Resources: 4 imported, 0 added, 0 changed, 0 destroyed.
+`);
+    expect(result).toBe(`### ✅ Vercel: Deployed
+
+${commitLine}
+
+| Stack | Result | Changes |
+| --- | --- | --- |
+| \`vercel\` | ✅ Deployed | 4 imported, 0 added, 0 changed, 0 destroyed |
+`);
+  });
+
+  // The owner has to read this plan before merging, so it isn't private.
+  it("shows the whole plan, and says in the title that it's for Vercel", () => {
+    const change = { actions: ["no-op"], importing: { id: "team_1/prj_1" } };
+    const plan = { resource_changes: [{ mode: "managed", change }] };
+    fakeCdktn("");
+    fakeCommand(
+      "terraform",
+      `console.log(process.argv[4] === "-json" ? ${JSON.stringify(JSON.stringify(plan))} : "The whole plan");`,
+    );
+
+    const { exitCode, calls, result } = runInfra("plan", ["vercel"], "vercel");
+
+    expect(calls).toBe("diff vercel --skip-synth\n");
+    expect(exitCode).toBe(0);
+    expect(result).toContain(`### ✅ Vercel: Terraform plan
+
+${commitLine}
+
+| Stack | Result | Changes | Deployed |
+| --- | --- | --- | --- |
+| \`vercel\` | ✅ Planned | 1 to import | CI on merge |
+`);
+    expect(result).toContain("\nThe whole plan\n");
+  });
+
+  it("refuses an unknown pipeline, instead of deploying the AWS stacks", () => {
+    writeFileSync(join(folder, "calls.txt"), "");
+    writeFileSync(join(folder, "result.md"), "");
+    fakeCdktn("");
+
+    const { exitCode, stderr, calls } = runInfra("deploy", ["vercel"], "vercle");
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("Usage: npx tsx ci/infra.ts plan|deploy [vercel]");
+    expect(calls).toBe("");
   });
 });
 

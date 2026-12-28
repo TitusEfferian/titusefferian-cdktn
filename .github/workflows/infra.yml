@@ -2,8 +2,15 @@ name: infra
 on:
   pull_request:
     branches: [main]
+    # These files belong only to the Vercel workflow.
+    paths-ignore: &vercel-only
+      - .github/workflows/vercel.yml
+      - vercel.ts
+      - stack/vercel/**
+      - __tests__/vercel-*
   push:
     branches: [main]
+    paths-ignore: *vercel-only
 concurrency: infra-${{ github.ref }}
 jobs:
   infra:

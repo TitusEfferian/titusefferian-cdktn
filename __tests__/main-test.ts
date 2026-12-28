@@ -6,6 +6,7 @@ import "cdktn/lib/testing/adapters/jest"; // Load types for expect matchers
 const mockEksStack = jest.fn();
 const mockNginxStack = jest.fn();
 const mockNifiStack = jest.fn();
+const mockVercelStack = jest.fn();
 jest.mock("cdktn", () => ({ App: jest.fn(() => ({ synth: jest.fn() })) }));
 jest.mock("../stack/aws/backbone-stack", () => ({ BackboneStack: jest.fn() }));
 jest.mock("../stack/aws/eks-stack", () => ({ EksStack: mockEksStack }));
@@ -15,6 +16,7 @@ jest.mock("../stack/aws/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
 jest.mock("../stack/aws/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
 jest.mock("../stack/k8s/nginx-stack", () => ({ NginxStack: mockNginxStack }));
 jest.mock("../stack/k8s/nifi-stack", () => ({ NifiStack: mockNifiStack }));
+jest.mock("../stack/vercel/vercel-stack", () => ({ VercelStack: mockVercelStack }));
 
 describe("My CDKTN Application", () => {
   // The tests below are example tests, you can find more information at
@@ -56,6 +58,12 @@ describe("My CDKTN Application", () => {
       expect(mockNifiStack.mock.calls[0][2].eks).toBe(eks);
     },
   );
+
+  // vercel.ts creates it. Here, the AWS workflow would plan it without access to Vercel.
+  it("doesn't create the Vercel stack", () => {
+    jest.isolateModules(() => require("../main"));
+    expect(mockVercelStack).not.toHaveBeenCalled();
+  });
 
   // Update this when you change a switch.
   it("turns the EKS cluster, its logs, nginx and NiFi off", () => {
