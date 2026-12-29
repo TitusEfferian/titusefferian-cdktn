@@ -217,7 +217,7 @@ describe("the NiFi charts", () => {
           "alb.ingress.kubernetes.io/healthcheck-path": "/health/cluster",
           "alb.ingress.kubernetes.io/target-group-attributes":
             "stickiness.enabled=true,stickiness.lb_cookie.duration_seconds=86400",
-          "alb.ingress.kubernetes.io/load-balancer-attributes": "idle_timeout.timeout_seconds=25",
+          "alb.ingress.kubernetes.io/load-balancer-attributes": "idle_timeout.timeout_seconds=60",
         },
       },
       spec: {
