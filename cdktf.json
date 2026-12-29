@@ -42,6 +42,11 @@
       "version": "21.31.0"
     },
     {
+      "name": "eks-capability",
+      "source": "terraform-aws-modules/eks/aws//modules/capability",
+      "version": "21.31.0"
+    },
+    {
       "name": "secrets-manager",
       "source": "terraform-aws-modules/secrets-manager/aws",
       "version": "2.2.0"

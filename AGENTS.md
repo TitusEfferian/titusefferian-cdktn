@@ -18,14 +18,16 @@ prior CDKTF knowledge.
 
 - `main.ts`: the app; creates each stack, one line per stack
 - `vercel.ts`: a second app, with only the Vercel stack; see [Vercel](#vercel)
-- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs, nginx and NiFi on and off
+- `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs, Argo CD, nginx and
+  NiFi on and off
 - `stack/`: define stacks and resources here, one file per stack
   - `stack/aws/`: stacks that only hold AWS resources; `aws-stack.ts` holds the base class and constants that all
     stacks share
   - `stack/k8s/`: stacks for what runs on the cluster, including the AWS resources it needs, such as the
     certificate and DNS record. Their `*-chart.ts` files define the Kubernetes objects with
     [cdk8s](https://cdk8s.io), and the stack passes each one to a `kubernetes_manifest` resource, so Terraform
-    applies them. A cdk8s chart isn't a Helm chart. `workload.ts` holds the code that these stacks share.
+    applies them. A cdk8s chart isn't a Helm chart. `argocd-stack.ts` has no chart, because AWS runs Argo CD.
+    `workload.ts` holds the code that these stacks share.
   - `stack/vercel/`: the Vercel stack, which has no AWS resources
 - `utils/`: functions and constants that more than one place needs and that aren't stacks; put new shared helpers here.
   `state-backend.ts` keeps the state of every stack in the same S3 bucket, and `domains.ts` has the domain that the DNS
@@ -47,50 +49,72 @@ prior CDKTF knowledge.
 
 The `help` file lists every command for this project.
 
-## Turning the EKS cluster, nginx and NiFi on and off
+## Turning the EKS cluster, Argo CD, nginx and NiFi on and off
 
-Four switches in `config/toggles.ts` control the `eks`, `nginx` and `nifi` stacks. A change takes effect when its
-PR is merged, because CI deploys it. A PR that changes a switch must also update the test in
+Five switches in `config/toggles.ts` control the `eks`, `argocd`, `nginx` and `nifi` stacks. A change takes
+effect when its PR is merged, because CI deploys it. A PR that changes a switch must also update the test in
 `__tests__/main-test.ts` that checks the real values.
 
 - Turn the cluster on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane
-  logs, set only `EKS_ENABLED`. In that PR the plans for `nginx` and `nifi` fail with "couldn't find resource",
-  even with both off, because the cluster doesn't exist yet. The deploy creates the cluster first.
-- Turn nginx (https://nginx.titusefferian.dev) or NiFi (https://nifi.titusefferian.dev) on in a later PR, when the
-  cluster's deploy has finished: set `NGINX_ENABLED` or `NIFI_ENABLED` to `true`. `kubernetes_manifest` needs a
-  running cluster that CI can access, even to plan. Synth fails if `EKS_ENABLED` is `false`.
+  logs, set only `EKS_ENABLED`. In that PR the plans for `argocd`, `nginx` and `nifi` fail with "couldn't find
+  resource", even with all three off, because the cluster doesn't exist yet. The deploy creates the cluster first.
+- Turn Argo CD, nginx (https://nginx.titusefferian.dev) or NiFi (https://nifi.titusefferian.dev) on in a later PR,
+  when the cluster's deploy has finished: set `ARGOCD_ENABLED`, `NGINX_ENABLED` or `NIFI_ENABLED` to `true`. Their
+  plans need a running cluster that CI can access. Synth fails if `EKS_ENABLED` is `false`.
 - Delete everything in three PRs. The owner approves each step by merging it. Merge the next one only when the
   deploy of the one before has finished:
-  1. Set `NGINX_ENABLED` and `NIFI_ENABLED` to `false`. This deletes both, with their load balancers,
-     certificates and DNS records. NiFi's flows, data and secrets are gone for good, so first download the flows
-     you want to keep. Turning NiFi on again starts an empty one with a new password.
+  1. If Argo CD is on, first delete what it deployed, as described under "Argo CD". Then set `ARGOCD_ENABLED`,
+     `NGINX_ENABLED` and `NIFI_ENABLED` to `false`. This deletes Argo CD, and nginx and NiFi with their load
+     balancers, certificates and DNS records. NiFi's flows, data and secrets are gone for good, so first
+     download the flows you want to keep. Turning NiFi on again starts an empty one with a new password.
   2. If other workloads ran on the cluster, first delete their LoadBalancer Services, Ingresses and
      PersistentVolumeClaims with kubectl, because Terraform does not know about them. Then set `EKS_ENABLED`
      to `false`. This destroys the cluster and its network. The log group `/aws/eks/playground/cluster` stays.
   3. Set `EKS_LOGS_ENABLED` to `false`. This deletes the log group and its logs.
-- Never do steps 1 and 2 in one PR. The `nginx` and `nifi` stacks then can't reach the cluster, so their plans and
-  deploys fail, and `eks` isn't deployed: the cluster, nginx and NiFi keep running. To recover, set `EKS_ENABLED`
-  back to `true` and leave `NGINX_ENABLED` and `NIFI_ENABLED` off, which is step 1.
+- Never do steps 1 and 2 in one PR. The `argocd`, `nginx` and `nifi` stacks then can't reach the cluster, so their
+  plans and deploys fail, and `eks` isn't deployed: the cluster and what runs on it stay. To recover, set
+  `EKS_ENABLED` back to `true` and leave `ARGOCD_ENABLED`, `NGINX_ENABLED` and `NIFI_ENABLED` off, which is step 1.
 - Never do steps 2 and 3 in one PR. EKS can send logs for minutes after the cluster is gone. If the log group is
   already deleted, EKS creates it again, and turning the cluster on fails the next time.
 - If logs were already off, step 2 deletes the log group too, and step 3 is not needed.
 
 The deletion depends on these things in the code:
 
-- `main.ts` always creates the `eks`, `nginx` and `nifi` stacks, even with every switch off. CI only deploys stacks
-  that exist, so it would never destroy a skipped one. While the cluster is on, a stack that is off also keeps its
-  providers, because Terraform needs them to delete what is left.
+- `main.ts` always creates the `eks`, `argocd`, `nginx` and `nifi` stacks, even with every switch off. CI only
+  deploys stacks that exist, so it would never destroy a skipped one. While the cluster is on, a stack that is off
+  also keeps its providers, because Terraform needs them to delete what is left.
 - In `stack/aws/eks-stack.ts`, the cluster takes its name from the log group's tag. That link makes Terraform create
   the log group before the cluster and delete it after.
 - In `stack/k8s/nginx-stack.ts` and `nifi-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are
   plain text. It makes Terraform delete the Ingress, and with it the load balancer, before the IngressClass and the
   namespace.
 - `stack/k8s/workload.ts` sets which stack goes first, because `cdktn deploy` uses the same order when it destroys.
-  While the cluster is on, `eks` goes first. When it's off, `nginx` and `nifi` do.
+  While the cluster is on, `eks` goes first. When it's off, `argocd`, `nginx` and `nifi` do.
+- In `stack/k8s/argocd-stack.ts`, the role's name is a prefix, so every new role gets another name. EKS keeps the old
+  role's access entry, and it wouldn't work for a new role with the same name.
 - NiFi's volumes are deleted with its namespace, not with its StatefulSet: Terraform may have to replace that one, and
   the data must survive it. `dependsOn` keeps their StorageClass until the namespace is gone.
 - NiFi's secrets have a `recoveryWindowInDays` of 0. Otherwise AWS keeps their names for 30 days, and turning NiFi on
   again fails.
+
+## Argo CD
+
+AWS runs Argo CD outside the cluster, as an EKS capability. Its address is in the EKS console, on the cluster's
+Capabilities tab. Sign in through IAM Identity Center. `argocd login` doesn't work: for the CLI, make a token in
+the UI.
+
+- An Application must have `destination.name: in-cluster`, or the cluster's ARN as `destination.server`.
+  `https://kubernetes.default.svc`, which most examples use, doesn't work.
+- Argo CD has admin rights on the whole cluster, so it can deploy anything. AWS advises against that in production.
+- Before you set `ARGOCD_ENABLED` to `false`, delete the ApplicationSets, then the Applications. Wait until their
+  Ingresses, LoadBalancer Services and volumes are gone.
+  - An Application only deletes its resources if it has the finalizer `resources-finalizer.argocd.argoproj.io`. Once
+    Argo CD is gone, deleting such an Application hangs.
+  - Turning Argo CD off leaves the Applications, their CRDs and everything they deployed on the cluster. Terraform
+    doesn't know about their load balancers, which can then block deleting the VPC.
+- Taking one identity out of a role in `rbac_role_mapping` that keeps others
+  [doesn't revoke its access](https://github.com/hashicorp/terraform-provider-aws/issues/46085). Check it in the
+  console, and remove it there.
 
 ## Vercel
 

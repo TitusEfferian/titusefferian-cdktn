@@ -101,7 +101,7 @@ async function deploy(run: Run): Promise<Outcome> {
   const { ok, log } = await cdktn(
     run.pipeline === "Vercel"
       ? "deploy vercel --auto-approve"
-      : 'deploy "live-*" eks nginx nifi --auto-approve',
+      : 'deploy "live-*" eks argocd nginx nifi --auto-approve',
   );
 
   const stacks = stackNames().filter(isDeployedByCi);
