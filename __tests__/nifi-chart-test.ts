@@ -111,7 +111,7 @@ describe("the NiFi charts", () => {
             containers: [
               {
                 name: "nifi",
-                image: "apache/nifi:2.13.0",
+                image: "apache/nifi:2.7.2",
                 command: ["/bin/sh", "-ec", expect.any(String)], // Run in nifi-start-test.ts.
                 env: [
                   { name: "POD_NAME", valueFrom: { fieldRef: { fieldPath: "metadata.name" } } },

@@ -81,7 +81,7 @@ secretsmanager get-secret-value --secret-id nifi/node-key --query SecretString -
 });
 
 describe("starting NiFi", () => {
-  // The name of each property, its value in NiFi 2.13.0 and the one that this pod needs.
+  // The name of each property, its value in NiFi 2.7.2 and the one that this pod needs.
   const properties = [
     ["nifi.flow.configuration.file", "./conf/flow.json.gz", "/data/flow/flow.json.gz"],
     ["nifi.flow.configuration.archive.enabled", "true", "true"],
@@ -107,11 +107,6 @@ describe("starting NiFi", () => {
       "/data/nar_repository",
     ],
     ["nifi.asset.manager.properties.directory", "./assets", "/data/assets"],
-    [
-      "nifi.connector.asset.manager.properties.directory",
-      "./connector_assets",
-      "/data/connector_assets",
-    ],
     ["nifi.web.https.host", "localhost", "localhost"],
     ["nifi.security.keystore", "./conf/keystore.p12", ""],
     ["nifi.security.keystore.certificate", "", "/config/node.crt"],

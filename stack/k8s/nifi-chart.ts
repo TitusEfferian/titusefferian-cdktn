@@ -33,7 +33,6 @@ const PROPERTIES: Record<string, string> = {
   "nifi.provenance.repository.max.storage.size": "1 GB",
   "nifi.nar.persistence.provider.properties.directory": "/data/nar_repository",
   "nifi.asset.manager.properties.directory": "/data/assets",
-  "nifi.connector.asset.manager.properties.directory": "/data/connector_assets",
   "nifi.security.keystore": "",
   "nifi.security.keystoreType": "PEM",
   "nifi.security.keystore.certificate": "/config/node.crt",
@@ -150,7 +149,7 @@ export class NifiArgocdChart extends Chart {
             containers: [
               {
                 name: NAME,
-                image: "apache/nifi:2.13.0",
+                image: "apache/nifi:2.7.2",
                 command: ["/bin/sh", "-ec", START],
                 env: [
                   { name: "POD_NAME", valueFrom: { fieldRef: { fieldPath: "metadata.name" } } },
