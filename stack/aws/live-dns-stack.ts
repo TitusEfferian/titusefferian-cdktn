@@ -1,6 +1,6 @@
 import { Construct } from "constructs";
-import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
-import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
+import { Route53Record } from "../../.gen/providers/aws/route53-record";
+import { Route53Zone } from "../../.gen/providers/aws/route53-zone";
 import { GEOMETRY_DOMAIN } from "../../utils/domains";
 import { AwsStack, DNS_ZONE_ID } from "./aws-stack";
 

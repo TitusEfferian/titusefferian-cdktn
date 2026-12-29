@@ -1,6 +1,6 @@
 import { TerraformStack } from "cdktn";
 import { Construct } from "constructs";
-import { AwsProvider } from "@cdktn/provider-aws/lib/provider";
+import { AwsProvider } from "../../.gen/providers/aws/provider";
 import { ACCOUNT, addStateBackend, REGION } from "../../utils/state-backend";
 
 export { ACCOUNT, REGION, STATE_BUCKET } from "../../utils/state-backend";

@@ -1,14 +1,14 @@
 import { Fn, type TerraformStack } from "cdktn";
-import { AcmCertificate } from "@cdktn/provider-aws/lib/acm-certificate";
-import { AcmCertificateValidation } from "@cdktn/provider-aws/lib/acm-certificate-validation";
-import { DataAwsEksCluster } from "@cdktn/provider-aws/lib/data-aws-eks-cluster";
-import { DataAwsLbHostedZoneId } from "@cdktn/provider-aws/lib/data-aws-lb-hosted-zone-id";
-import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
+import { AcmCertificate } from "../../.gen/providers/aws/acm-certificate";
+import { AcmCertificateValidation } from "../../.gen/providers/aws/acm-certificate-validation";
+import { DataAwsEksCluster } from "../../.gen/providers/aws/data-aws-eks-cluster";
+import { DataAwsLbHostedZoneId } from "../../.gen/providers/aws/data-aws-lb-hosted-zone-id";
+import { Route53Record } from "../../.gen/providers/aws/route53-record";
 import {
   DataKubernetesIngressV1,
   type DataKubernetesIngressV1Config,
-} from "@cdktn/provider-kubernetes/lib/data-kubernetes-ingress-v1";
-import { KubernetesProvider } from "@cdktn/provider-kubernetes/lib/provider";
+} from "../../.gen/providers/kubernetes/data-kubernetes-ingress-v1";
+import { KubernetesProvider } from "../../.gen/providers/kubernetes/provider";
 import type * as toggles from "../../config/toggles";
 import { DNS_ZONE_ID, REGION } from "../aws/aws-stack";
 import { CLUSTER_NAME, type EksStack } from "../aws/eks-stack";

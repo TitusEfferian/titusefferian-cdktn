@@ -43,7 +43,9 @@ prior CDKTF knowledge.
 
 ## Commands
 
-- `cdktn provider add <provider>`: add a provider (uses a prebuilt package when one exists)
+- To add a provider, put it in `terraformProviders` in `cdktf.json` with an exact version, then run `cdktn get`. Don't
+  use `cdktn provider add`, which installs a prebuilt npm package when one exists. Import each resource from its own
+  folder, such as `.gen/providers/aws/sqs-queue`, not from the provider's `index`, which loads every resource.
 - `cdktn get`: generate bindings for the providers and modules in `cdktf.json`
 - `cdktn synth`: synthesize Terraform JSON into `cdktf.out/`
 - `cdktn diff [stack]`: plan changes for a stack

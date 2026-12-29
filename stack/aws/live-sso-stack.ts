@@ -1,8 +1,8 @@
 import { Construct } from "constructs";
-import { SsoadminAccountAssignment } from "@cdktn/provider-aws/lib/ssoadmin-account-assignment";
-import { SsoadminManagedPolicyAttachment } from "@cdktn/provider-aws/lib/ssoadmin-managed-policy-attachment";
-import { SsoadminPermissionSet } from "@cdktn/provider-aws/lib/ssoadmin-permission-set";
-import { SsoadminPermissionSetInlinePolicy } from "@cdktn/provider-aws/lib/ssoadmin-permission-set-inline-policy";
+import { SsoadminAccountAssignment } from "../../.gen/providers/aws/ssoadmin-account-assignment";
+import { SsoadminManagedPolicyAttachment } from "../../.gen/providers/aws/ssoadmin-managed-policy-attachment";
+import { SsoadminPermissionSet } from "../../.gen/providers/aws/ssoadmin-permission-set";
+import { SsoadminPermissionSetInlinePolicy } from "../../.gen/providers/aws/ssoadmin-permission-set-inline-policy";
 import { IamReadOnlyPolicy } from "../../.gen/modules/iam-read-only-policy";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
