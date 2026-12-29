@@ -174,8 +174,9 @@ this prints:
 
 To replace the password, give `admin-password` in `stack/k8s/nifi-stack.ts` the option `secretStringWoVersion: "1"`,
 and raise that number each time after that. When the deploy has finished, restart the pods with
-`kubectl rollout restart statefulset/nifi -n nifi`, because they only read the password when they start. Never do this
-with `sensitive-props-key`: NiFi encrypts the passwords in its saved flow with it, and couldn't load that flow anymore.
+`kubectl rollout restart statefulset/nifi -n nifi`, because they only read the password when they start. The site is
+then down for some minutes. Never replace `sensitive-props-key`: NiFi encrypts the passwords in its saved flow with it,
+and couldn't load that flow anymore.
 
 Two tools deploy it, and no object may belong to both:
 
@@ -190,6 +191,13 @@ To change what Argo CD deploys:
    fails.
 2. Merge the PR. Argo CD looks at `main` about every 6 minutes. To not wait, press Refresh on the Application in its UI.
 
+- Every change to the pod template, such as a new image or property, stops all nodes at once, and so does
+  `kubectl rollout restart`. The site is then down for some minutes. `maxUnavailable` in the StatefulSet's
+  `updateStrategy` does this, because NiFi doesn't support nodes with different versions in one cluster. If EKS ignores
+  it, the pods are replaced one by one: then run `kubectl delete pods -n nifi -l app=nifi`.
+- To go back to an older NiFi, reverting the image isn't enough. NiFi 2.13.0 writes its FlowFile repository and local
+  state in formats that 2.7.2 can't read. So take snapshots of the volumes before an upgrade: going back means restoring
+  them, and losing what came in since.
 - Argo CD doesn't wait for CI's deploy. If its change needs something new from Terraform, such as a secret, add that in
   an earlier PR.
 - Argo CD undoes manual changes to what the YAML sets, such as `kubectl scale`. `kubectl rollout restart` and
