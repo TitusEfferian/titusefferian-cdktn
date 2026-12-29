@@ -1,5 +1,6 @@
 import {
   appliedChanges,
+  deployReport,
   errorExcerpt,
   failedResources,
   isDeployedByCi,
@@ -96,11 +97,13 @@ describe("isDeployedByCi", () => {
     ["argocd", true],
     ["nginx", true],
     ["nifi", true],
+    ["vercel", true],
     ["live-dns", true],
     ["backbone", false],
     ["argocd-2", false],
     ["nginx-2", false],
     ["nifi-2", false],
+    ["vercel-2", false],
   ])("%s: %s", (stack, expected) => {
     expect(isDeployedByCi(stack)).toBe(expected);
   });
@@ -138,6 +141,39 @@ describe("Kubernetes resources", () => {
 `;
     expect(failedResources(log)).toBe(`The error text is left out, because it can be sensitive.
 kubernetes_manifest.namespace`);
+  });
+});
+
+describe("Vercel resources", () => {
+  it("logs their progress without IDs", () => {
+    const line = "vercel  vercel_project_domain.short-domain (short-domain): Import complete";
+    expect(safeLine(`${line} [id=site.vercel.app]`)).toBe(line);
+  });
+
+  it("finds the counts", () => {
+    const counts = "4 imported, 0 added, 0 changed, 0 destroyed";
+    expect(appliedChanges(`vercel  Apply complete! Resources: ${counts}.`, "vercel")).toBe(counts);
+  });
+});
+
+// Both pipelines comment on the same PR.
+describe("titles", () => {
+  const aws = { commit: "abc", url: "https://example.com" };
+  const vercel = { ...aws, pipeline: "Vercel" } as const;
+  const planned: PlanResult = { status: "planned", stack: "a", changes: "No changes", plan: "" };
+  const failed: PlanResult = { status: "failed", stack: "a", error: "" };
+
+  it.each([
+    [planReport(aws, [planned]), "### ✅ Terraform plan"],
+    [planReport(aws, [failed]), "### ❌ Terraform plan failed"],
+    [deployReport(aws, []), "### ✅ Deployed"],
+    [deployReport(aws, [], "Error"), "### ❌ Deploy failed"],
+    [planReport(vercel, [planned]), "### ✅ Vercel: Terraform plan"],
+    [planReport(vercel, [failed]), "### ❌ Vercel: Terraform plan failed"],
+    [deployReport(vercel, []), "### ✅ Vercel: Deployed"],
+    [deployReport(vercel, [], "Error"), "### ❌ Vercel: Deploy failed"],
+  ])("%#: names Vercel only in its own", (markdown, title) => {
+    expect(markdown.split("\n")[0]).toBe(title);
   });
 });
 

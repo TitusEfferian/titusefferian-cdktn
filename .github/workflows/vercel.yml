@@ -1,0 +1,126 @@
+name: vercel
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - .github/workflows/vercel.yml
+      - vercel.ts
+      - stack/vercel/**
+      - utils/**
+      - ci/**
+      - cdktf.json
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - __tests__/vercel-*
+      - __tests__/state-backend-test.ts
+  push:
+    branches: [main]
+    paths: *paths
+concurrency: vercel-${{ github.ref }}
+jobs:
+  vercel:
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    env:
+      CDKTF_APP: npx tsx vercel.ts
+    outputs:
+      pr: ${{ steps.merged.outputs.pr }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26, cache: npm }
+      - name: Stop if this commit didn't come from a merged PR
+        id: merged
+        if: github.event_name == 'push'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: node ci/pull-request.ts check-merged
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with: { terraform_version: 1.14.8, terraform_wrapper: false }
+      - run: npm ci
+      - run: npx cdktn get
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx cdktn synth
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: arn:aws:iam::588497192517:role/${{ github.event_name == 'push' && 'ci-deploy' || 'ci-plan' }}
+          aws-region: ap-northeast-1
+          inline-session-policy: >-
+            {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": "s3:ListBucket",
+                  "Resource": "arn:aws:s3:::titusefferian-tfstate-588497192517"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ${{ github.event_name == 'push' && '["s3:GetObject", "s3:PutObject"]' || '"s3:GetObject"' }},
+                  "Resource": "arn:aws:s3:::titusefferian-tfstate-588497192517/vercel/terraform.tfstate"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+                  "Resource": "arn:aws:s3:::titusefferian-tfstate-588497192517/vercel/terraform.tfstate.tflock"
+                }
+              ]
+            }
+      - name: Plan or deploy
+        shell: bash
+        env:
+          COMMAND: ${{ github.event_name == 'push' && 'deploy' || 'plan' }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          token=$(curl -fsS --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value) ||
+            { echo "::error::Could not get an OIDC token from GitHub."; exit 1; }
+          echo "::add-mask::$token"
+          VERCEL_TERRAFORM_OIDC_TOKEN="$token" npx tsx ci/infra.ts "$COMMAND" vercel
+      - name: Hand the result to the comment job
+        id: upload
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: result-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/result.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  comment:
+    needs: vercel
+    if: >-
+      ${{ !cancelled() && needs.vercel.result != 'skipped' &&
+      (github.event_name == 'pull_request' || needs.vercel.outputs.pr) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - uses: actions/download-artifact@v8
+        if: needs.vercel.outputs.artifact
+        with:
+          artifact-ids: ${{ needs.vercel.outputs.artifact }}
+          path: ${{ runner.temp }}/result
+      - name: Post the comment
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || needs.vercel.outputs.pr }}
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          RESULT: ${{ needs.vercel.result }}
+          KIND: ${{ github.event_name == 'push' && 'Vercel deploy' || 'Vercel plan' }}
+        run: node ci/pull-request.ts comment

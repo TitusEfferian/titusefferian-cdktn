@@ -1,5 +1,7 @@
 import { Construct } from "constructs";
+import { Route53Record } from "@cdktn/provider-aws/lib/route53-record";
 import { Route53Zone } from "@cdktn/provider-aws/lib/route53-zone";
+import { GEOMETRY_DOMAIN } from "../../utils/domains";
 import { AwsStack, DNS_ZONE_ID } from "./aws-stack";
 
 // Deployed by CI on every merge.
@@ -15,5 +17,13 @@ export class LiveDnsStack extends AwsStack {
     });
     // Can be removed after the first deploy.
     zone.importFrom(DNS_ZONE_ID);
+
+    new Route53Record(this, "p5-geometry", {
+      zoneId: zone.zoneId,
+      name: GEOMETRY_DOMAIN,
+      type: "CNAME",
+      ttl: 300,
+      records: ["3f521371f824eaa4.vercel-dns-017.com"],
+    });
   }
 }

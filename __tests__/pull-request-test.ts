@@ -135,10 +135,11 @@ describe("comment", () => {
   });
 
   it.each([
-    ["failure", "❌ The deploy run failed"],
-    ["success", "⚠️ The deploy run worked, but its result got lost"],
-  ])("explains a missing result after a %s", async (RESULT, title) => {
-    await runScript("comment", { KIND: "deploy", RESULT });
+    ["deploy", "failure", "❌ The deploy run failed"],
+    ["deploy", "success", "⚠️ The deploy run worked, but its result got lost"],
+    ["Vercel plan", "failure", "❌ The Vercel plan run failed"],
+  ])("explains a missing %s result after a %s", async (KIND, RESULT, title) => {
+    await runScript("comment", { KIND, RESULT });
     expect(saved[0].body).toBe(`### ${title}
 
 Commit abc · [See the run](https://github.com/owner/repo/actions/runs/1/attempts/2) for the details.
