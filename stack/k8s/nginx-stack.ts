@@ -1,6 +1,6 @@
 import { App as K8sApp } from "cdk8s";
 import { Construct } from "constructs";
-import { Manifest } from "@cdktn/provider-kubernetes/lib/manifest";
+import { Manifest } from "../../.gen/providers/kubernetes/manifest";
 import { AwsStack } from "../aws/aws-stack";
 import { NginxChart } from "./nginx-chart";
 import {

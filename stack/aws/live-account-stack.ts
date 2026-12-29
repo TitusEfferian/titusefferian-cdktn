@@ -1,5 +1,5 @@
 import { Construct } from "constructs";
-import { SqsQueue } from "@cdktn/provider-aws/lib/sqs-queue";
+import { SqsQueue } from "../../.gen/providers/aws/sqs-queue";
 import { AwsStack } from "./aws-stack";
 
 // Deployed by CI on every merge.

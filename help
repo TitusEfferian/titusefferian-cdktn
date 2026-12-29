@@ -35,20 +35,18 @@
 
  Use Providers:
 
-  You can add prebuilt providers (if available) or locally generated ones using the add command:
-  
-  cdktn provider add "aws@~>3.0" null kreuzwerker/docker
+  Providers come from "terraformProviders" in cdktf.json. To add one, put it there with an exact version:
 
-  You can find all prebuilt providers on npm: https://www.npmjs.com/search?q=keywords:cdktn
-  You can also install these providers directly through npm:
+  { "name": "aws", "source": "hashicorp/aws", "version": "6.75.0" }
 
-  npm install @cdktn/provider-aws
-  npm install @cdktn/provider-google
-  npm install @cdktn/provider-azurerm
-  npm install @cdktn/provider-docker
-  npm install @cdktn/provider-github
-  npm install @cdktn/provider-null
+  Then generate its code in .gen/providers/:
 
-  You can also build any module or provider locally. Learn more https://cdktn.io/docs/concepts/providers
+  npx cdktn get
+
+  Import each resource from its own folder, for example in stack/aws/:
+
+  import { SqsQueue } from "../../.gen/providers/aws/sqs-queue";
+
+  Learn more https://cdktn.io/docs/concepts/providers
 
 ========================================================================================================

@@ -1,7 +1,7 @@
 import { Construct } from "constructs";
-import { EksAccessPolicyAssociation } from "@cdktn/provider-aws/lib/eks-access-policy-association";
-import { SecretV1 } from "@cdktn/provider-kubernetes/lib/secret-v1";
-import { TimeProvider } from "@cdktn/provider-time/lib/provider";
+import { EksAccessPolicyAssociation } from "../../.gen/providers/aws/eks-access-policy-association";
+import { SecretV1 } from "../../.gen/providers/kubernetes/secret-v1";
+import { TimeProvider } from "../../.gen/providers/time/provider";
 import { EksCapability } from "../../.gen/modules/eks-capability";
 import { ACCOUNT, AwsStack, REGION } from "../aws/aws-stack";
 import { CLUSTER_NAME } from "../aws/eks-stack";

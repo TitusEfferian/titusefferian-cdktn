@@ -1,6 +1,6 @@
 import { Construct } from "constructs";
-import { AmplifyApp, type AmplifyAppConfig } from "@cdktn/provider-aws/lib/amplify-app";
-import { AmplifyBranch, type AmplifyBranchConfig } from "@cdktn/provider-aws/lib/amplify-branch";
+import { AmplifyApp, type AmplifyAppConfig } from "../../.gen/providers/aws/amplify-app";
+import { AmplifyBranch, type AmplifyBranchConfig } from "../../.gen/providers/aws/amplify-branch";
 import { ACCOUNT, AwsStack } from "./aws-stack";
 
 interface LiveApp extends Omit<AmplifyAppConfig, "id" | "region"> {

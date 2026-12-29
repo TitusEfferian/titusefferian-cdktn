@@ -1,6 +1,6 @@
 import { Fn, Token } from "cdktn";
 import { Construct } from "constructs";
-import { CloudwatchLogGroup } from "@cdktn/provider-aws/lib/cloudwatch-log-group";
+import { CloudwatchLogGroup } from "../../.gen/providers/aws/cloudwatch-log-group";
 import { Eks } from "../../.gen/modules/eks";
 import { Vpc } from "../../.gen/modules/vpc";
 import { ACCOUNT, AwsStack, REGION } from "./aws-stack";
