@@ -3,7 +3,9 @@ import { k8s } from "cdk8s-plus-37";
 import { Construct } from "constructs";
 
 const NAME = "nifi";
+const METADATA = { name: NAME, namespace: NAME };
 const LABELS = { app: NAME };
+export const SERVICE_ACCOUNT = NAME;
 const REPLICAS = 3;
 const HTTPS_PORT = 8443;
 const CLUSTER_PORT = 11443;
@@ -57,50 +59,30 @@ const START = [
 const IS_CONNECTED =
   `curl -fsS http://localhost:${HEALTH_PORT}/health/cluster` + " | grep -q 'Status: CONNECTED'";
 
-interface NifiChartProps {
+interface NifiArgocdChartProps {
   host: string;
   region: string;
-  certificateArn: string;
-  nodeCertificate: string;
 }
 
-export class NifiChart extends Chart {
-  readonly storageClass: k8s.KubeStorageClass;
-  readonly namespaceObject: k8s.KubeNamespace;
+/** What Argo CD deploys. This becomes text in Git, so it can't use a value from Terraform. */
+export class NifiArgocdChart extends Chart {
   readonly serviceAccount: k8s.KubeServiceAccount;
   readonly role: k8s.KubeRole;
   readonly roleBinding: k8s.KubeRoleBinding;
-  readonly config: k8s.KubeConfigMap;
   readonly nodes: k8s.KubeService;
   readonly statefulSet: k8s.KubeStatefulSet;
   readonly disruptionBudget: k8s.KubePodDisruptionBudget;
   readonly service: k8s.KubeService;
-  readonly ingressClass: k8s.KubeIngressClass;
-  readonly ingress: k8s.KubeIngress;
 
-  constructor(
-    scope: Construct,
-    id: string,
-    { host, region, certificateArn, nodeCertificate }: NifiChartProps,
-  ) {
+  constructor(scope: Construct, id: string, { host, region }: NifiArgocdChartProps) {
     super(scope, id);
 
-    this.storageClass = new k8s.KubeStorageClass(this, "storage-class", {
-      metadata: { name: NAME },
-      provisioner: "ebs.csi.eks.amazonaws.com",
-      volumeBindingMode: "WaitForFirstConsumer",
-      reclaimPolicy: "Delete",
-      allowVolumeExpansion: true,
-      parameters: { type: "gp3", encrypted: "true" },
+    this.serviceAccount = new k8s.KubeServiceAccount(this, "service-account", {
+      metadata: { ...METADATA, name: SERVICE_ACCOUNT },
     });
 
-    this.namespaceObject = new k8s.KubeNamespace(this, "namespace", { metadata: { name: NAME } });
-    const metadata = { name: NAME, namespace: this.namespaceObject.name };
-
-    this.serviceAccount = new k8s.KubeServiceAccount(this, "service-account", { metadata });
-
     this.role = new k8s.KubeRole(this, "role", {
-      metadata,
+      metadata: METADATA,
       rules: [
         {
           apiGroups: ["coordination.k8s.io"],
@@ -116,24 +98,13 @@ export class NifiChart extends Chart {
     });
 
     this.roleBinding = new k8s.KubeRoleBinding(this, "role-binding", {
-      metadata,
+      metadata: METADATA,
       roleRef: { apiGroup: "rbac.authorization.k8s.io", kind: "Role", name: this.role.name },
-      subjects: [
-        {
-          kind: "ServiceAccount",
-          name: this.serviceAccount.name,
-          namespace: this.namespaceObject.name,
-        },
-      ],
-    });
-
-    this.config = new k8s.KubeConfigMap(this, "config", {
-      metadata,
-      data: { "node.crt": nodeCertificate },
+      subjects: [{ kind: "ServiceAccount", name: this.serviceAccount.name, namespace: NAME }],
     });
 
     this.nodes = new k8s.KubeService(this, "nodes", {
-      metadata: { ...metadata, name: NODES },
+      metadata: { ...METADATA, name: NODES },
       spec: {
         clusterIp: "None",
         publishNotReadyAddresses: true,
@@ -143,7 +114,7 @@ export class NifiChart extends Chart {
     });
 
     this.statefulSet = new k8s.KubeStatefulSet(this, "stateful-set", {
-      metadata,
+      metadata: METADATA,
       spec: {
         replicas: REPLICAS,
         podManagementPolicy: "Parallel",
@@ -159,7 +130,7 @@ export class NifiChart extends Chart {
             nodeSelector: { "topology.kubernetes.io/zone": `${region}a` },
             volumes: [
               { name: "secrets", emptyDir: { medium: "Memory" } },
-              { name: "config", configMap: { name: this.config.name } },
+              { name: "config", configMap: { name: NAME } },
             ],
             initContainers: [
               {
@@ -234,7 +205,7 @@ export class NifiChart extends Chart {
             metadata: { name: "data" },
             spec: {
               accessModes: ["ReadWriteOnce"],
-              storageClassName: this.storageClass.name,
+              storageClassName: NAME,
               resources: { requests: { storage: k8s.Quantity.fromString("10Gi") } },
             },
           },
@@ -243,7 +214,7 @@ export class NifiChart extends Chart {
     });
 
     this.disruptionBudget = new k8s.KubePodDisruptionBudget(this, "disruption-budget", {
-      metadata,
+      metadata: METADATA,
       spec: {
         maxUnavailable: k8s.IntOrString.fromNumber(1),
         selector: { matchLabels: LABELS },
@@ -251,12 +222,50 @@ export class NifiChart extends Chart {
     });
 
     this.service = new k8s.KubeService(this, "service", {
-      metadata,
+      metadata: METADATA,
       spec: {
         type: "ClusterIP",
         selector: LABELS,
         ports: [{ port: HTTPS_PORT, targetPort: k8s.IntOrString.fromString("https") }],
       },
+    });
+  }
+}
+
+interface NifiTerraformChartProps {
+  host: string;
+  certificateArn: string;
+  nodeCertificate: string;
+}
+
+/** What Terraform deploys: objects that need its values, and those that must outlive a sync. */
+export class NifiTerraformChart extends Chart {
+  readonly storageClass: k8s.KubeStorageClass;
+  readonly namespaceObject: k8s.KubeNamespace;
+  readonly config: k8s.KubeConfigMap;
+  readonly ingressClass: k8s.KubeIngressClass;
+  readonly ingress: k8s.KubeIngress;
+
+  constructor(
+    scope: Construct,
+    id: string,
+    { host, certificateArn, nodeCertificate }: NifiTerraformChartProps,
+  ) {
+    super(scope, id);
+
+    this.storageClass = new k8s.KubeStorageClass(this, "storage-class", {
+      metadata: { name: NAME },
+      provisioner: "ebs.csi.eks.amazonaws.com",
+      volumeBindingMode: "WaitForFirstConsumer",
+      reclaimPolicy: "Delete",
+      allowVolumeExpansion: true,
+      parameters: { type: "gp3", encrypted: "true" },
+    });
+
+    this.namespaceObject = new k8s.KubeNamespace(this, "namespace", { metadata: { name: NAME } });
+    this.config = new k8s.KubeConfigMap(this, "config", {
+      metadata: METADATA,
+      data: { "node.crt": nodeCertificate },
     });
 
     this.ingressClass = new k8s.KubeIngressClass(this, "ingress-class", {
@@ -266,7 +275,7 @@ export class NifiChart extends Chart {
 
     this.ingress = new k8s.KubeIngress(this, "ingress", {
       metadata: {
-        ...metadata,
+        ...METADATA,
         annotations: {
           "alb.ingress.kubernetes.io/scheme": "internet-facing",
           "alb.ingress.kubernetes.io/target-type": "ip",
@@ -293,9 +302,7 @@ export class NifiChart extends Chart {
                 {
                   path: "/",
                   pathType: "Prefix",
-                  backend: {
-                    service: { name: this.service.name, port: { number: HTTPS_PORT } },
-                  },
+                  backend: { service: { name: NAME, port: { number: HTTPS_PORT } } },
                 },
               ],
             },

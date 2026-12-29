@@ -9,9 +9,16 @@ import { TlsProvider } from "@cdktn/provider-tls/lib/provider";
 import { SelfSignedCert } from "@cdktn/provider-tls/lib/self-signed-cert";
 import { IamRole } from "../../.gen/modules/iam-role";
 import { SecretsManager } from "../../.gen/modules/secrets-manager";
-import { AwsStack, REGION } from "../aws/aws-stack";
+import { AwsStack } from "../aws/aws-stack";
 import { CLUSTER_NAME } from "../aws/eks-stack";
-import { NifiChart, NODE_DOMAIN } from "./nifi-chart";
+import {
+  ARGOCD_DESTINATION,
+  ARGOCD_NAMESPACE,
+  ARGOCD_PROJECT,
+  type ArgocdStack,
+} from "./argocd-stack";
+import { NifiTerraformChart, NODE_DOMAIN, SERVICE_ACCOUNT } from "./nifi-chart";
+import { FOLDER, HOST } from "./nifi-manifests";
 import {
   aliasRecord,
   connectToCluster,
@@ -19,13 +26,30 @@ import {
   type WorkloadOptions,
 } from "./workload";
 
-const HOST = "nifi.titusefferian.dev";
 const KEY_VERSION = 1;
 
+interface NifiOptions extends WorkloadOptions {
+  argocd: ArgocdStack;
+  argocdEnabled: boolean;
+}
+
+interface Application {
+  apiVersion: "argoproj.io/v1alpha1";
+  kind: "Application";
+  metadata: { name: string; namespace: string; finalizers: string[] };
+  spec: {
+    project: string;
+    source: { repoURL: string; targetRevision: string; path: string };
+    destination: { name: string; namespace: string };
+    syncPolicy: { automated: { selfHeal: true } };
+  };
+}
+
 export class NifiStack extends AwsStack {
-  constructor(scope: Construct, id: string, options: WorkloadOptions) {
+  constructor(scope: Construct, id: string, options: NifiOptions) {
     super(scope, id);
     connectToCluster(this, "NIFI_ENABLED", options);
+    needArgocd(this, options);
     new TlsProvider(this, "tls");
     new TimeProvider(this, "time");
     if (!options.enabled) return;
@@ -59,9 +83,8 @@ export class NifiStack extends AwsStack {
       dependsOn: [nodeKey],
     });
 
-    const chart = new NifiChart(new K8sApp(), "nifi", {
+    const chart = new NifiTerraformChart(new K8sApp(), "nifi", {
       host: HOST,
-      region: REGION,
       certificateArn: validatedCertificate(this, HOST),
       nodeCertificate: nodeCertificate.certPem,
     });
@@ -86,7 +109,7 @@ export class NifiStack extends AwsStack {
     const identity = new EksPodIdentityAssociation(this, "pod-identity", {
       clusterName: CLUSTER_NAME,
       namespace: chart.namespaceObject.name,
-      serviceAccount: chart.serviceAccount.name,
+      serviceAccount: SERVICE_ACCOUNT,
       roleArn: role.arnOutput,
     });
     const identityReady = new Sleep(this, "pod-identity-ready", {
@@ -101,54 +124,43 @@ export class NifiStack extends AwsStack {
       manifest: chart.namespaceObject.toJson(),
       dependsOn: [storageClass],
     });
-    const serviceAccount = new Manifest(this, "service-account", {
-      manifest: chart.serviceAccount.toJson(),
-      dependsOn: [namespace],
-    });
-    new Manifest(this, "permissions", {
-      manifest: chart.role.toJson(),
-      dependsOn: [namespace],
-    });
-    const roleBinding = new Manifest(this, "role-binding", {
-      manifest: chart.roleBinding.toJson(),
-      dependsOn: [namespace],
-    });
     const config = new Manifest(this, "config", {
       manifest: chart.config.toJson(),
       computedFields: ["data"],
       dependsOn: [namespace],
     });
-    const nodes = new Manifest(this, "nodes", {
-      manifest: chart.nodes.toJson(),
-      dependsOn: [namespace],
-    });
-    new Manifest(this, "stateful-set", {
-      manifest: chart.statefulSet.toJson(),
-      dependsOn: [
-        identityReady,
-        ...secrets,
-        storageClass,
-        serviceAccount,
-        roleBinding,
-        config,
-        nodes,
-        namespace,
-      ],
-    });
-    new Manifest(this, "disruption-budget", {
-      manifest: chart.disruptionBudget.toJson(),
-      dependsOn: [namespace],
-    });
-    const service = new Manifest(this, "web", {
-      manifest: chart.service.toJson(),
-      dependsOn: [namespace],
+    const application = new Manifest(this, "application", {
+      manifest: {
+        apiVersion: "argoproj.io/v1alpha1",
+        kind: "Application",
+        metadata: {
+          name: chart.namespaceObject.name,
+          namespace: ARGOCD_NAMESPACE,
+          // Without it, deleting the Application would leave NiFi running.
+          finalizers: ["resources-finalizer.argocd.argoproj.io"],
+        },
+        spec: {
+          project: ARGOCD_PROJECT,
+          source: {
+            repoURL: "https://github.com/TitusEfferian/titusefferian-cdktn.git",
+            targetRevision: "main",
+            path: FOLDER,
+          },
+          destination: { name: ARGOCD_DESTINATION, namespace: chart.namespaceObject.name },
+          syncPolicy: { automated: { selfHeal: true } },
+        },
+      } satisfies Application,
+      dependsOn: [identityReady, ...secrets, storageClass, namespace, config],
+      // This only says that Argo CD applied the objects. NiFi itself needs minutes more.
+      wait: { fields: { "status.operationState.phase": "^Succeeded$" } },
+      timeouts: { create: "20m", update: "20m", delete: "20m" },
     });
     const ingressClass = new Manifest(this, "alb-class", {
       manifest: chart.ingressClass.toJson(),
     });
     const ingress = new Manifest(this, "ingress", {
       manifest: chart.ingress.toJson(),
-      dependsOn: [namespace, service, ingressClass],
+      dependsOn: [namespace, application, ingressClass],
       wait: { fields: { "status.loadBalancer.ingress[0].hostname": ".+" } },
       timeouts: { create: "20m", update: "20m", delete: "20m" },
     });
@@ -158,4 +170,16 @@ export class NifiStack extends AwsStack {
       dependsOn: [ingress],
     });
   }
+}
+
+/** Argo CD deploys NiFi, and it's also what deletes it. So it has to be there first and go last. */
+function needArgocd(stack: NifiStack, { argocd, argocdEnabled, enabled }: NifiOptions): void {
+  if (enabled && !argocdEnabled) {
+    throw new Error(
+      `NIFI_ENABLED needs ARGOCD_ENABLED: ${stack.node.id} can't run without Argo CD.`,
+    );
+  }
+
+  if (argocdEnabled) stack.addDependency(argocd);
+  else argocd.addDependency(stack);
 }

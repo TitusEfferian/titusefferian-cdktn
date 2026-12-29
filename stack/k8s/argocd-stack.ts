@@ -8,7 +8,9 @@ import { CLUSTER_NAME } from "../aws/eks-stack";
 import { SSO_INSTANCE_ARN, SSO_USER_ID } from "../aws/live-sso-stack";
 import { connectToCluster, type WorkloadOptions } from "./workload";
 
-const NAMESPACE = "argocd";
+export const ARGOCD_NAMESPACE = "argocd";
+export const ARGOCD_DESTINATION = "in-cluster";
+export const ARGOCD_PROJECT = "default";
 
 export class ArgocdStack extends AwsStack {
   constructor(scope: Construct, id: string, options: WorkloadOptions) {
@@ -25,7 +27,7 @@ export class ArgocdStack extends AwsStack {
       clusterName: CLUSTER_NAME,
       configuration: {
         argo_cd: {
-          namespace: NAMESPACE,
+          namespace: ARGOCD_NAMESPACE,
           aws_idc: { idc_instance_arn: SSO_INSTANCE_ARN },
           rbac_role_mapping: [{ role: "ADMIN", identity: [{ id: SSO_USER_ID, type: "SSO_USER" }] }],
         },
@@ -43,14 +45,14 @@ export class ArgocdStack extends AwsStack {
     // Argo CD can't deploy to its own cluster until it's registered, and only accepts its ARN.
     new SecretV1(this, "in-cluster", {
       metadata: {
-        name: "in-cluster",
-        namespace: NAMESPACE,
+        name: ARGOCD_DESTINATION,
+        namespace: ARGOCD_NAMESPACE,
         labels: { "argocd.argoproj.io/secret-type": "cluster" },
       },
       data: {
-        name: "in-cluster",
+        name: ARGOCD_DESTINATION,
         server: `arn:aws:eks:${REGION}:${ACCOUNT}:cluster/${CLUSTER_NAME}`,
-        project: "default",
+        project: ARGOCD_PROJECT,
       },
       dependsOn: [capability],
     });

@@ -1,21 +1,27 @@
-import { App as K8sApp } from "cdk8s";
+import { join } from "node:path";
+import { App as K8sApp, Yaml } from "cdk8s";
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
 import { EksStack } from "../stack/aws/eks-stack";
-import { NifiChart } from "../stack/k8s/nifi-chart";
+import { ArgocdStack } from "../stack/k8s/argocd-stack";
+import { NifiTerraformChart } from "../stack/k8s/nifi-chart";
 import { NifiStack } from "../stack/k8s/nifi-stack";
 
 const HOST = "nifi.titusefferian.dev";
 const ZONE_ID = "Z0915032XZOAG0XGWHL5";
 
 describe("NifiStack", () => {
-  const create = (clusterEnabled: boolean, enabled: boolean) => {
+  const create = (clusterEnabled: boolean, argocdEnabled: boolean, enabled: boolean) => {
     const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
     const eks = new EksStack(app, "eks", { enabled: clusterEnabled, logs: true });
-    return { eks, nifi: new NifiStack(app, "nifi", { eks, clusterEnabled, enabled }) };
+    const argocd = new ArgocdStack(app, "argocd", { eks, clusterEnabled, enabled: argocdEnabled });
+    const options = { eks, argocd, clusterEnabled, argocdEnabled, enabled };
+    return { eks, argocd, nifi: new NifiStack(app, "nifi", options) };
   };
-  const synth = (clusterEnabled: boolean, enabled: boolean) =>
-    JSON.parse(Testing.synth(create(clusterEnabled, enabled).nifi, true));
+  const synth = (clusterEnabled: boolean, argocdEnabled: boolean, enabled: boolean) =>
+    JSON.parse(Testing.synth(create(clusterEnabled, argocdEnabled, enabled).nifi, true));
+  // What Argo CD deploys. nifi-manifests-test.ts checks that it's what the code makes.
+  const deployed = Yaml.load(join(__dirname, "../manifests/nifi/nifi.yaml"));
 
   const aws = [{ region: "ap-northeast-1", allowed_account_ids: ["588497192517"] }];
   const cluster = { cluster: { name: "playground" } };
@@ -37,9 +43,8 @@ describe("NifiStack", () => {
 
   // Its content is tested in nifi-chart-test.ts. The ARN makes the Ingress wait for a valid
   // certificate.
-  const chart = new NifiChart(new K8sApp(), "nifi", {
+  const chart = new NifiTerraformChart(new K8sApp(), "nifi", {
     host: HOST,
-    region: "ap-northeast-1",
     certificateArn: "${aws_acm_certificate_validation.certificate-validation.certificate_arn}",
     nodeCertificate: "${tls_self_signed_cert.node-certificate.cert_pem}",
   });
@@ -163,25 +168,14 @@ describe("NifiStack", () => {
         },
       },
       // The IDs are Terraform addresses, so changing one would delete a live object. depends_on
-      // makes Terraform delete the Ingress, and with it the load balancer, before its class and
-      // namespace. The StorageClass goes after the namespace, because the volumes go with that.
+      // makes Terraform delete the Ingress, and with it the load balancer, before its class. Then
+      // Argo CD deletes the pods, before their namespace goes. The StorageClass goes after the
+      // namespace, because the volumes go with that.
       kubernetes_manifest: {
         "storage-class": { manifest: chart.storageClass.toJson() },
         namespace: {
           manifest: chart.namespaceObject.toJson(),
           depends_on: ["kubernetes_manifest.storage-class"],
-        },
-        "service-account": {
-          manifest: chart.serviceAccount.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
-        },
-        permissions: {
-          manifest: chart.role.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
-        },
-        "role-binding": {
-          manifest: chart.roleBinding.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
         },
         // A new certificate isn't known yet when Terraform plans. Without computed_fields the
         // provider then stops the deploy, because the value differs from the plan.
@@ -190,39 +184,47 @@ describe("NifiStack", () => {
           computed_fields: ["data"],
           depends_on: ["kubernetes_manifest.namespace"],
         },
-        nodes: {
-          manifest: chart.nodes.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
-        },
-        "stateful-set": {
-          manifest: chart.statefulSet.toJson(),
+        // No status.sync.status or health here: NiFi needs longer than a sync may take. The
+        // finalizer makes Argo CD delete NiFi with the Application. Without prune, removing a file
+        // by mistake deletes nothing.
+        application: {
+          manifest: {
+            apiVersion: "argoproj.io/v1alpha1",
+            kind: "Application",
+            metadata: {
+              name: "nifi",
+              namespace: "argocd",
+              finalizers: ["resources-finalizer.argocd.argoproj.io"],
+            },
+            spec: {
+              project: "default",
+              source: {
+                repoURL: "https://github.com/TitusEfferian/titusefferian-cdktn.git",
+                targetRevision: "main",
+                path: "manifests/nifi",
+              },
+              destination: { name: "in-cluster", namespace: "nifi" },
+              syncPolicy: { automated: { selfHeal: true } },
+            },
+          },
           depends_on: [
             "time_sleep.pod-identity-ready",
             "module.admin-password",
             "module.sensitive-props-key",
             "module.node-key",
             "kubernetes_manifest.storage-class",
-            "kubernetes_manifest.service-account",
-            "kubernetes_manifest.role-binding",
-            "kubernetes_manifest.config",
-            "kubernetes_manifest.nodes",
             "kubernetes_manifest.namespace",
+            "kubernetes_manifest.config",
           ],
-        },
-        "disruption-budget": {
-          manifest: chart.disruptionBudget.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
-        },
-        web: {
-          manifest: chart.service.toJson(),
-          depends_on: ["kubernetes_manifest.namespace"],
+          wait: { fields: { "status.operationState.phase": "^Succeeded$" } },
+          timeouts: { create: "20m", update: "20m", delete: "20m" },
         },
         "alb-class": { manifest: chart.ingressClass.toJson() },
         ingress: {
           manifest: chart.ingress.toJson(),
           depends_on: [
             "kubernetes_manifest.namespace",
-            "kubernetes_manifest.web",
+            "kubernetes_manifest.application",
             "kubernetes_manifest.alb-class",
           ],
           wait: { fields: { "status.loadBalancer.ingress[0].hostname": ".+" } },
@@ -234,55 +236,85 @@ describe("NifiStack", () => {
 
   // toEqual on everything, so an extra resource or setting fails too: it could cost money.
   it.each([
-    ["on", true, true, on],
+    ["on", true, true, true, on],
     // Without the providers, Terraform couldn't delete what is still there.
     [
       "off: only the way to the cluster is left",
       true,
+      true,
       false,
       { provider: { aws, kubernetes, tls, time }, data: { aws_eks_cluster: cluster } },
     ],
-    ["off, without a cluster", false, false, { provider: { aws, tls, time } }],
-  ])("%s (EKS_ENABLED = %s, NIFI_ENABLED = %s)", (_name, clusterEnabled, enabled, expected) => {
-    const { terraform, ...blocks } = synth(clusterEnabled, enabled);
-    expect(blocks).toEqual(expected);
-  });
+    [
+      "off together with Argo CD: the same",
+      true,
+      false,
+      false,
+      { provider: { aws, kubernetes, tls, time }, data: { aws_eks_cluster: cluster } },
+    ],
+    ["off, without a cluster", false, false, false, { provider: { aws, tls, time } }],
+  ])(
+    "%s (EKS_ENABLED = %s, ARGOCD_ENABLED = %s, NIFI_ENABLED = %s)",
+    (_name, clusterEnabled, argocdEnabled, enabled, expected) => {
+      const { terraform, ...blocks } = synth(clusterEnabled, argocdEnabled, enabled);
+      expect(blocks).toEqual(expected);
+    },
+  );
 
   it("refuses NiFi without a cluster, and names both toggles", () => {
-    expect(() => create(false, true)).toThrow(/NIFI_ENABLED.*EKS_ENABLED/);
+    expect(() => create(false, false, true)).toThrow(/NIFI_ENABLED.*EKS_ENABLED/);
+  });
+
+  // Argo CD deploys NiFi. Without it, the Application would never be synced, or never be deleted.
+  it("refuses NiFi without Argo CD, and names both toggles", () => {
+    expect(() => create(true, false, true)).toThrow(
+      "NIFI_ENABLED needs ARGOCD_ENABLED: nifi can't run without Argo CD.",
+    );
   });
 
   it("keeps the same state in every step, or there would be nothing to destroy", () => {
-    const { backend } = synth(true, true).terraform;
+    const { backend } = synth(true, true, true).terraform;
     expect(backend.s3.key).toBe("nifi/terraform.tfstate");
-    expect(synth(true, false).terraform.backend).toEqual(backend);
-    expect(synth(false, false).terraform.backend).toEqual(backend);
+    expect(synth(true, true, false).terraform.backend).toEqual(backend);
+    expect(synth(true, false, false).terraform.backend).toEqual(backend);
+    expect(synth(false, false, false).terraform.backend).toEqual(backend);
   });
 
   // Compared with "on" itself, so a provider added only there fails: its resources need it to go.
   it("keeps the providers when NiFi is switched off, or Terraform couldn't delete it", () => {
-    const on = synth(true, true);
-    const off = synth(true, false);
-    expect(off.provider).toEqual(on.provider);
-    expect(off.terraform).toEqual(on.terraform);
+    const on = synth(true, true, true);
+    for (const off of [synth(true, true, false), synth(true, false, false)]) {
+      expect(off.provider).toEqual(on.provider);
+      expect(off.terraform).toEqual(on.terraform);
+    }
   });
 
-  // cdktn deploys in this order, also when it destroys.
+  // cdktn deploys in this order, also when it destroys. Only Argo CD can delete what it deployed, so
+  // it has to be there before NiFi, and may only go after it. These are all allowed combinations.
   it.each([
-    ["NiFi after a cluster that stays", true, true],
-    ["NiFi after the cluster, which may be new", true, false],
-    ["the cluster after NiFi, so it stays if NiFi can't be deleted", false, false],
-  ])("deploys %s (EKS_ENABLED = %s, NIFI_ENABLED = %s)", (_name, clusterEnabled, enabled) => {
-    const { eks, nifi } = create(clusterEnabled, enabled);
-    expect(nifi.dependencies.map(String)).toEqual(clusterEnabled ? ["eks"] : []);
-    expect(eks.dependencies.map(String)).toEqual(clusterEnabled ? [] : ["nifi"]);
-  });
+    ["the cluster, Argo CD, NiFi", true, true, true],
+    ["the cluster, Argo CD, then NiFi, which goes while Argo CD stays", true, true, false],
+    ["the cluster, NiFi, then Argo CD, so both can go in one PR", true, false, false],
+    ["NiFi, Argo CD, then the cluster, so it stays if they can't be deleted", false, false, false],
+  ])(
+    "deploys %s (EKS_ENABLED = %s, ARGOCD_ENABLED = %s, NIFI_ENABLED = %s)",
+    (_name, clusterEnabled, argocdEnabled, enabled) => {
+      const { eks, argocd, nifi } = create(clusterEnabled, argocdEnabled, enabled);
+      const dependencies = (stack: { dependencies: object[] }) => stack.dependencies.map(String);
+      const cluster = clusterEnabled ? ["eks"] : [];
+      expect(dependencies(eks)).toEqual(clusterEnabled ? [] : ["argocd", "nifi"]);
+      expect(dependencies(argocd)).toEqual(argocdEnabled ? cluster : [...cluster, "nifi"]);
+      expect(dependencies(nifi)).toEqual(argocdEnabled ? [...cluster, "argocd"] : cluster);
+    },
+  );
 
   describe("links", () => {
-    const { resource, module } = synth(true, true);
+    const { resource, module } = synth(true, true, true);
     const objects = resource.kubernetes_manifest;
     const ingress = objects.ingress.manifest;
-    const pod = objects["stateful-set"].manifest.spec.template.spec;
+    const find = (kind: string) => deployed.find((object) => object.kind === kind);
+    const statefulSet = find("StatefulSet");
+    const pod = statefulSet.spec.template.spec;
     const { dns_names } = resource.tls_self_signed_cert["node-certificate"];
     const env = (name: string) =>
       pod.containers[0].env.find((variable: { name: string }) => variable.name === name).value;
@@ -325,8 +357,38 @@ describe("NifiStack", () => {
     it("gives the role to the pods", () => {
       const { namespace, service_account } =
         resource.aws_eks_pod_identity_association["pod-identity"];
-      expect(namespace).toBe(objects["stateful-set"].manifest.metadata.namespace);
+      expect(namespace).toBe(statefulSet.metadata.namespace);
       expect(service_account).toBe(pod.serviceAccountName);
+    });
+
+    // They would undo each other's changes, or delete it for the other.
+    it("deploys no object that Argo CD deploys too", () => {
+      const title = ({ kind, metadata }: { kind: string; metadata: { name: string } }) =>
+        `${kind} ${metadata.name}`;
+      const manifests = Object.values<{ manifest: Parameters<typeof title>[0] }>(objects);
+      const own = manifests.map(({ manifest }) => title(manifest));
+      expect(own.filter((name) => deployed.map(title).includes(name))).toEqual([]);
+    });
+
+    it("sends Argo CD to the cluster that is registered in it", () => {
+      const { argocd } = create(true, true, true);
+      const secret = JSON.parse(Testing.synth(argocd, true)).resource.kubernetes_secret_v1;
+      const { metadata, data } = secret["in-cluster"];
+      const application = objects.application.manifest;
+      expect(application.metadata.namespace).toBe(metadata.namespace);
+      expect(application.spec.destination.name).toBe(data.name);
+      expect(application.spec.project).toBe(data.project); // Only this project may use it.
+      for (const { metadata } of deployed) {
+        expect(metadata.namespace).toBe(application.spec.destination.namespace);
+      }
+    });
+
+    it("leads from Terraform's Ingress to Argo CD's Service", () => {
+      const { name, port } = ingress.spec.rules[0].http.paths[0].backend.service;
+      const service = deployed.find(
+        ({ kind, metadata }) => kind === "Service" && metadata.name === name,
+      );
+      expect(service.spec.ports.map(({ port }: { port: number }) => port)).toEqual([port.number]);
     });
 
     // cdktn would log service-account as "service (service)-account". ci/report.ts drops that line.
@@ -349,7 +411,7 @@ describe("NifiStack", () => {
     });
   });
 
-  // This repo is public, and so is the plan in the PR comment. The state is not the place either.
+  // This repo is public, so its files and the plan in the PR comment are too. The state is not the place either.
   describe("secrets", () => {
     const NAME = /(password|credentials|token|secret(_string)?|(private|props)_key(_pem)?)(_wo)?$/i;
     const TEXT = /PRIVATE KEY-----|\$2[aby]\$/; // A key, or the hash of a password.
@@ -378,7 +440,8 @@ describe("NifiStack", () => {
     }
 
     it("shows none", () => {
-      expect(leaks(synth(true, true))).toEqual([]);
+      expect(leaks(synth(true, true, true))).toEqual([]);
+      expect(leaks({ deployed })).toEqual([]);
     });
 
     it.each([

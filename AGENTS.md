@@ -16,8 +16,10 @@ prior CDKTF knowledge.
 
 ## Layout
 
-- `main.ts`: the app; creates each stack, one line per stack
+- `main.ts`: the app; creates each stack
 - `vercel.ts`: a second app, with only the Vercel stack; see [Vercel](#vercel)
+- `render.ts`: writes `manifests/`; see [NiFi](#nifi)
+- `manifests/`: the Kubernetes objects that Argo CD deploys, as YAML made by `render.ts`; do not edit by hand
 - `config/`: settings to change by hand; `toggles.ts` turns the EKS cluster, its logs, Argo CD, nginx and
   NiFi on and off
 - `stack/`: define stacks and resources here, one file per stack
@@ -25,8 +27,9 @@ prior CDKTF knowledge.
     stacks share
   - `stack/k8s/`: stacks for what runs on the cluster, including the AWS resources it needs, such as the
     certificate and DNS record. Their `*-chart.ts` files define the Kubernetes objects with
-    [cdk8s](https://cdk8s.io), and the stack passes each one to a `kubernetes_manifest` resource, so Terraform
-    applies them. A cdk8s chart isn't a Helm chart. `argocd-stack.ts` has no chart, because AWS runs Argo CD.
+    [cdk8s](https://cdk8s.io). The stack passes each one to a `kubernetes_manifest` resource, so Terraform
+    applies them, except for NiFi's `NifiArgocdChart`: `nifi-manifests.ts` turns that into YAML for Argo CD. A
+    cdk8s chart isn't a Helm chart. `argocd-stack.ts` has no chart, because AWS runs Argo CD.
     `workload.ts` holds the code that these stacks share.
   - `stack/vercel/`: the Vercel stack, which has no AWS resources
 - `utils/`: functions and constants that more than one place needs and that aren't stacks; put new shared helpers here.
@@ -45,6 +48,7 @@ prior CDKTF knowledge.
 - `cdktn synth`: synthesize Terraform JSON into `cdktf.out/`
 - `cdktn diff [stack]`: plan changes for a stack
 - `cdktn deploy [stack]` / `cdktn destroy [stack]`: change real infrastructure; ask before running
+- `npx tsx render.ts`: write the files in `manifests/`; run it after every change to `NifiArgocdChart`
 - `npm run test` (tests live in `__tests__/`): run unit tests
 
 The `help` file lists every command for this project.
@@ -58,12 +62,16 @@ effect when its PR is merged, because CI deploys it. A PR that changes a switch 
 - Turn the cluster on: set `EKS_ENABLED` and `EKS_LOGS_ENABLED` to `true`. For a cluster without control plane
   logs, set only `EKS_ENABLED`. In that PR the plans for `argocd`, `nginx` and `nifi` fail with "couldn't find
   resource", even with all three off, because the cluster doesn't exist yet. The deploy creates the cluster first.
-- Turn Argo CD, nginx (https://nginx.titusefferian.dev) or NiFi (https://nifi.titusefferian.dev) on in a later PR,
-  when the cluster's deploy has finished: set `ARGOCD_ENABLED`, `NGINX_ENABLED` or `NIFI_ENABLED` to `true`. Their
-  plans need a running cluster that CI can access. Synth fails if `EKS_ENABLED` is `false`.
+- Turn Argo CD or nginx (https://nginx.titusefferian.dev) on in a later PR, when the cluster's deploy has finished:
+  set `ARGOCD_ENABLED` or `NGINX_ENABLED` to `true`. Their plans need a running cluster that CI can access. Synth
+  fails if `EKS_ENABLED` is `false`.
+- Turn NiFi (https://nifi.titusefferian.dev) on in a PR after that, when Argo CD's deploy has finished: set
+  `NIFI_ENABLED` to `true`. Argo CD deploys NiFi, so NiFi's plan fails if the cluster doesn't know Argo CD's
+  Applications yet. Synth fails if `ARGOCD_ENABLED` is `false`.
+- Turn NiFi off before Argo CD or in the same PR, never after it. Synth refuses the wrong order.
 - Delete everything in three PRs. The owner approves each step by merging it. Merge the next one only when the
   deploy of the one before has finished:
-  1. If Argo CD is on, first delete what it deployed, as described under "Argo CD". Then set `ARGOCD_ENABLED`,
+  1. If Argo CD deployed more than NiFi, first delete that, as described under "Argo CD". Then set `ARGOCD_ENABLED`,
      `NGINX_ENABLED` and `NIFI_ENABLED` to `false`. This deletes Argo CD, and nginx and NiFi with their load
      balancers, certificates and DNS records. NiFi's flows, data and secrets are gone for good, so first
      download the flows you want to keep. Turning NiFi on again starts an empty one with a new password.
@@ -87,13 +95,17 @@ The deletion depends on these things in the code:
   the log group before the cluster and delete it after.
 - In `stack/k8s/nginx-stack.ts` and `nifi-stack.ts`, `dependsOn` links the Kubernetes objects, because their names are
   plain text. It makes Terraform delete the Ingress, and with it the load balancer, before the IngressClass and the
-  namespace.
+  namespace. For NiFi, the Application goes after the Ingress and before the namespace. Its finalizer makes Argo CD
+  delete what it deployed, and Terraform waits for that.
 - `stack/k8s/workload.ts` sets which stack goes first, because `cdktn deploy` uses the same order when it destroys.
   While the cluster is on, `eks` goes first. When it's off, `argocd`, `nginx` and `nifi` do.
+- `stack/k8s/nifi-stack.ts` does the same for Argo CD and NiFi. While Argo CD is on, `argocd` goes first. When it's off,
+  `nifi` does, because only a running Argo CD can delete what it deployed.
 - In `stack/k8s/argocd-stack.ts`, the role's name is a prefix, so every new role gets another name. EKS keeps the old
   role's access entry, and it wouldn't work for a new role with the same name.
-- NiFi's volumes are deleted with its namespace, not with its StatefulSet: Terraform may have to replace that one, and
-  the data must survive it. `dependsOn` keeps their StorageClass until the namespace is gone.
+- NiFi's volumes are deleted with its namespace, not with its StatefulSet, so the data survives when that one is made
+  again. That's why Terraform has the namespace, and not Argo CD. `dependsOn` keeps the StorageClass until the namespace
+  is gone.
 - NiFi's secrets have a `recoveryWindowInDays` of 0. Otherwise AWS keeps their names for 30 days, and turning NiFi on
   again fails.
 
@@ -106,6 +118,10 @@ the UI.
 - An Application must have `destination.name: in-cluster`, or the cluster's ARN as `destination.server`.
   `https://kubernetes.default.svc`, which most examples use, doesn't work.
 - Argo CD has admin rights on the whole cluster, so it can deploy anything. AWS advises against that in production.
+- It deploys what is in `manifests/nifi` on `main`, even if CI fails or the commit didn't come from a PR. CI's plan
+  doesn't show those changes, so review the YAML in the PR.
+- The Application `nifi` is in `stack/k8s/nifi-stack.ts`. Terraform deletes it when NiFi is turned off, so leave it out
+  of the next step.
 - Before you set `ARGOCD_ENABLED` to `false`, delete the ApplicationSets, then the Applications. Wait until their
   Ingresses, LoadBalancer Services and volumes are gone.
   - An Application only deletes its resources if it has the finalizer `resources-finalizer.argocd.argoproj.io`. Once
@@ -150,8 +166,9 @@ doesn't deploy the site: that still happens with the Vercel CLI.
 
 ## NiFi
 
-Three nodes form a cluster at https://nifi.titusefferian.dev. The deploy doesn't wait for them, and they need a few
-minutes to start. Log in as `admin`, with the password that this prints:
+Three nodes form a cluster at https://nifi.titusefferian.dev. Argo CD deploys them. CI's deploy only waits until Argo
+CD has created the objects, and the nodes need a few minutes more to start. Log in as `admin`, with the password that
+this prints:
 
 `aws secretsmanager get-secret-value --region ap-northeast-1 --secret-id nifi/admin-password --query SecretString --output text`
 
@@ -159,6 +176,31 @@ To replace the password, give `admin-password` in `stack/k8s/nifi-stack.ts` the 
 and raise that number each time after that. When the deploy has finished, restart the pods with
 `kubectl rollout restart statefulset/nifi -n nifi`, because they only read the password when they start. Never do this
 with `sensitive-props-key`: NiFi encrypts the passwords in its saved flow with it, and couldn't load that flow anymore.
+
+Two tools deploy it, and no object may belong to both:
+
+- **Argo CD** has the `NifiArgocdChart` in `stack/k8s/nifi-chart.ts`: the StatefulSet, both Services, the
+  PodDisruptionBudget, and the ServiceAccount with its Role and RoleBinding.
+- **Terraform** has the rest, in `nifi-stack.ts`: the AWS resources, the `NifiTerraformChart` with the objects that need
+  a value from Terraform or that must outlive a sync, and the Application that tells Argo CD what to deploy.
+
+To change what Argo CD deploys:
+
+1. Edit the TypeScript, never the YAML. Run `npx tsx render.ts`, and commit `manifests/` too. If you forget, a test
+   fails.
+2. Merge the PR. Argo CD looks at `main` about every 6 minutes. To not wait, press Refresh on the Application in its UI.
+
+- Argo CD doesn't wait for CI's deploy. If its change needs something new from Terraform, such as a secret, add that in
+  an earlier PR.
+- Argo CD undoes manual changes to what the YAML sets, such as `kubectl scale`. `kubectl rollout restart` and
+  `kubectl delete pods` still work: the YAML doesn't set the annotation that a restart adds, and the pods aren't in it.
+- Removing an object from the chart doesn't delete it from the cluster, because pruning is off. Delete it in Argo CD's
+  UI.
+- Kubernetes refuses to change some parts of a StatefulSet, such as the size of its volumes, so that sync fails. Delete
+  the StatefulSet, which keeps the volumes at their old size, and press Sync: Argo CD doesn't try a failed commit again
+  by itself.
+- Leave `manifests/nifi` in the repo when NiFi is off. The tests check it, and without the Application nothing deploys
+  it.
 
 Why the code in `stack/k8s/nifi-stack.ts` and `nifi-chart.ts` is the way it is:
 
@@ -171,7 +213,7 @@ Why the code in `stack/k8s/nifi-stack.ts` and `nifi-chart.ts` is the way it is:
   a node with the new certificate can't join nodes with the old one. Without `computedFields` on the ConfigMap, such a
   deploy would fail.
 - A pod only gets access to the secrets if EKS already knows its role when it creates the pod. The `time_sleep`
-  before the StatefulSet makes sure of that.
+  before the Application makes sure of that.
 - All nodes run in one zone, because an EBS volume can't follow its pod to another one.
 - `nifi.bored.yield.duration` is 1 second, not NiFi's default of 10 milliseconds. Some processors, such as ListS3 and
   QueryDatabaseTable, only run on the primary node. Before every try, the other nodes ask Kubernetes which node that
@@ -182,6 +224,11 @@ Why the code in `stack/k8s/nifi-stack.ts` and `nifi-chart.ts` is the way it is:
 - The health checks use port 52020. On 8443 NiFi only answers requests for its own names, and the load balancer's
   checks don't use one. The readiness probe reads the answer's text, because NiFi also says 200 while a node is still
   connecting to the others.
-- The start command writes shell variables as `$NAME`. Terraform would replace `${NAME}`.
+- The start command writes shell variables as `$NAME`. `${NAME}` looks like a value from Terraform, and the tests refuse
+  it.
+- `nifi-manifests.ts` and `nifi-chart.ts` must not import `main.ts`, which creates every stack, or a stack's file, which
+  loads cdktn. That's why the region is in `nifi-manifests.ts` once more.
+- Terraform waits for the Application's last sync to succeed, not for "Synced" or "Healthy". AWS stops every sync after
+  120 seconds, and NiFi needs longer to get healthy. For the same reason, don't add sync waves or hooks.
 - No ID in a stack may be another one plus a dash, like `service` and `service-account`. cdktn garbles the longer one
   in its log, and `ci/report.ts` then leaves the line out.
