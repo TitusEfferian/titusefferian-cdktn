@@ -84,6 +84,7 @@ describe("the NiFi charts", () => {
       spec: {
         replicas: 3,
         podManagementPolicy: "Parallel",
+        updateStrategy: { type: "RollingUpdate", rollingUpdate: { maxUnavailable: 3 } },
         serviceName: "nifi-nodes",
         selector: { matchLabels: { app: "nifi" } },
         template: {
@@ -110,7 +111,7 @@ describe("the NiFi charts", () => {
             containers: [
               {
                 name: "nifi",
-                image: "apache/nifi:2.7.2",
+                image: "apache/nifi:2.13.0",
                 command: ["/bin/sh", "-ec", expect.any(String)], // Run in nifi-start-test.ts.
                 env: [
                   { name: "POD_NAME", valueFrom: { fieldRef: { fieldPath: "metadata.name" } } },
@@ -368,6 +369,12 @@ describe("the NiFi charts", () => {
       // Kubernetes only fills in variables that come earlier in the list.
       expect(container.env[0].name).toBe("POD_NAME");
       expect(env("NIFI_CLUSTER_NODE_PROTOCOL_PORT")).toBe(`${nodes.spec.ports[0].port}`);
+    });
+
+    // NiFi doesn't support different versions in one cluster.
+    it("replaces all nodes at once", () => {
+      const { replicas, updateStrategy } = statefulSet.spec;
+      expect(updateStrategy.rollingUpdate.maxUnavailable).toBe(replicas);
     });
 
     it("waits for all nodes before it chooses a flow", () => {
