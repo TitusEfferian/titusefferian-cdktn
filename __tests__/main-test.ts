@@ -86,9 +86,9 @@ describe("My CDKTN Application", () => {
   });
 
   // Update this when you change a switch.
-  it("keeps the EKS logs on, and turns the cluster, Argo CD, nginx and NiFi off", () => {
+  it("turns the EKS cluster and its logs on, and Argo CD, nginx and NiFi off", () => {
     expect(jest.requireActual("../config/toggles")).toEqual({
-      EKS_ENABLED: false,
+      EKS_ENABLED: true,
       EKS_LOGS_ENABLED: true,
       ARGOCD_ENABLED: false,
       NGINX_ENABLED: false,
