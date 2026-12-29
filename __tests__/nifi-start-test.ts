@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { App } from "cdk8s";
-import { NifiChart } from "../stack/k8s/nifi-chart";
+import { NifiArgocdChart } from "../stack/k8s/nifi-chart";
 
 // Windows has no sh on its PATH, but Git brings one.
 const SYSTEM_BIN =
@@ -12,11 +12,9 @@ const SYSTEM_BIN =
     ? join(execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim(), "../../../usr/bin")
     : "/usr/bin";
 
-const chart = new NifiChart(new App(), "nifi", {
+const chart = new NifiArgocdChart(new App(), "nifi", {
   host: "nifi.example.com",
   region: "ap-northeast-1",
-  certificateArn: "",
-  nodeCertificate: "",
 });
 const {
   initContainers: [secrets],

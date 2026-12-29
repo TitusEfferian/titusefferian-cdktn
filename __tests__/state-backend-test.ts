@@ -29,7 +29,14 @@ describe("the state of every AWS stack", () => {
     ["live-sso", (app) => new LiveSsoStack(app, "live-sso")],
     ["argocd", (app) => new ArgocdStack(app, "argocd", { eks: createEks(app), ...off })],
     ["nginx", (app) => new NginxStack(app, "nginx", { eks: createEks(app), ...off })],
-    ["nifi", (app) => new NifiStack(app, "nifi", { eks: createEks(app), ...off })],
+    [
+      "nifi",
+      (app) => {
+        const eks = createEks(app);
+        const argocd = new ArgocdStack(app, "argocd", { eks, ...off });
+        return new NifiStack(app, "nifi", { eks, argocd, argocdEnabled: false, ...off });
+      },
+    ],
   ])("%s", (id, create) => {
     expect(backendOf(create(createApp()))).toEqual({
       s3: {

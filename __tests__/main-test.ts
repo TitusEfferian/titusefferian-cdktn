@@ -26,14 +26,14 @@ describe("My CDKTN Application", () => {
   it.todo("should be tested");
 
   // If two were swapped, turning the cluster off could leave it running.
-  // Any two switches differ in at least one row. A workload without a cluster isn't here, because
-  // its stack refuses that.
+  // Any two switches differ in at least one row. A workload without a cluster, or NiFi without
+  // Argo CD, isn't here, because its stack refuses that.
   it.each([
     { cluster: true, logs: true, argocd: true, nginx: true, nifi: true },
     { cluster: true, logs: true, argocd: false, nginx: false, nifi: false },
     { cluster: true, logs: false, argocd: true, nginx: false, nifi: false },
     { cluster: true, logs: false, argocd: false, nginx: true, nifi: false },
-    { cluster: true, logs: false, argocd: false, nginx: false, nifi: true },
+    { cluster: true, logs: false, argocd: true, nginx: false, nifi: true },
     { cluster: false, logs: true, argocd: false, nginx: false, nifi: false },
     { cluster: false, logs: false, argocd: false, nginx: false, nifi: false },
   ])(
@@ -57,13 +57,25 @@ describe("My CDKTN Application", () => {
       expect(mockNginxStack.mock.calls).toEqual([
         [expect.anything(), "nginx", { eks, clusterEnabled: cluster, enabled: nginx }],
       ]);
+      const [argocdStack] = mockArgocdStack.mock.instances;
       expect(mockNifiStack.mock.calls).toEqual([
-        [expect.anything(), "nifi", { eks, clusterEnabled: cluster, enabled: nifi }],
+        [
+          expect.anything(),
+          "nifi",
+          {
+            eks,
+            argocd: argocdStack,
+            clusterEnabled: cluster,
+            argocdEnabled: argocd,
+            enabled: nifi,
+          },
+        ],
       ]);
       // To toEqual, all mocks are equal.
       expect(mockArgocdStack.mock.calls[0][2].eks).toBe(eks);
       expect(mockNginxStack.mock.calls[0][2].eks).toBe(eks);
       expect(mockNifiStack.mock.calls[0][2].eks).toBe(eks);
+      expect(mockNifiStack.mock.calls[0][2].argocd).toBe(argocdStack);
     },
   );
 
@@ -74,13 +86,13 @@ describe("My CDKTN Application", () => {
   });
 
   // Update this when you change a switch.
-  it("turns the EKS cluster, its logs and Argo CD on, and nginx and NiFi off", () => {
+  it("turns the EKS cluster, its logs, Argo CD and NiFi on, and nginx off", () => {
     expect(jest.requireActual("../config/toggles")).toEqual({
       EKS_ENABLED: true,
       EKS_LOGS_ENABLED: true,
       ARGOCD_ENABLED: true,
       NGINX_ENABLED: false,
-      NIFI_ENABLED: false,
+      NIFI_ENABLED: true,
     });
   });
 

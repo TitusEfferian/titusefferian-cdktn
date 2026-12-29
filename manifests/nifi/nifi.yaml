@@ -1,0 +1,245 @@
+# Made from stack/k8s/nifi-chart.ts by `npx tsx render.ts`. Don't edit it by hand.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nifi
+  namespace: nifi
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nifi
+  namespace: nifi
+rules:
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - create
+      - get
+      - patch
+      - update
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nifi
+  namespace: nifi
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nifi
+subjects:
+  - kind: ServiceAccount
+    name: nifi
+    namespace: nifi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nifi-nodes
+  namespace: nifi
+spec:
+  clusterIP: None
+  ports:
+    - name: cluster
+      port: 11443
+  publishNotReadyAddresses: true
+  selector:
+    app: nifi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nifi
+  namespace: nifi
+spec:
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels:
+      app: nifi
+  serviceName: nifi-nodes
+  template:
+    metadata:
+      labels:
+        app: nifi
+    spec:
+      containers:
+        - command:
+            - /bin/sh
+            - -ec
+            - |-
+              . "$NIFI_BASE_DIR/scripts/common.sh"
+              prop_replace 'nifi.flow.configuration.file' '/data/flow/flow.json.gz'
+              prop_replace 'nifi.flow.configuration.archive.dir' '/data/flow/archive'
+              prop_replace 'nifi.database.directory' '/data/database_repository'
+              prop_replace 'nifi.flowfile.repository.directory' '/data/flowfile_repository'
+              prop_replace 'nifi.content.repository.directory.default' '/data/content_repository'
+              prop_replace 'nifi.content.repository.archive.max.usage.percentage' '50%'
+              prop_replace 'nifi.provenance.repository.directory.default' '/data/provenance_repository'
+              prop_replace 'nifi.provenance.repository.max.storage.size' '1 GB'
+              prop_replace 'nifi.nar.persistence.provider.properties.directory' '/data/nar_repository'
+              prop_replace 'nifi.asset.manager.properties.directory' '/data/assets'
+              prop_replace 'nifi.security.keystore' ''
+              prop_replace 'nifi.security.keystoreType' 'PEM'
+              prop_replace 'nifi.security.keystore.certificate' '/config/node.crt'
+              prop_replace 'nifi.security.keystore.privateKey' '/secrets/node-key'
+              prop_replace 'nifi.security.truststore' ''
+              prop_replace 'nifi.security.truststoreType' 'PEM'
+              prop_replace 'nifi.security.truststore.certificate' '/config/node.crt'
+              prop_replace 'nifi.cluster.node.connection.timeout' '15 secs'
+              prop_replace 'nifi.cluster.node.read.timeout' '15 secs'
+              prop_replace 'nifi.bored.yield.duration' '1 sec'
+              sed -i 's|\./state/local|/data/state/local|' "$NIFI_HOME/conf/state-management.xml"
+              echo 'management.server.address=http://0.0.0.0:52020' >> "$nifi_bootstrap_file"
+              NIFI_SENSITIVE_PROPS_KEY=$(cat /secrets/sensitive-props-key)
+              SINGLE_USER_CREDENTIALS_PASSWORD=$(cat /secrets/admin-password)
+              export NIFI_SENSITIVE_PROPS_KEY SINGLE_USER_CREDENTIALS_PASSWORD
+              exec "$NIFI_BASE_DIR/scripts/start.sh"
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: NIFI_WEB_HTTPS_HOST
+              value: $(POD_NAME).nifi-nodes.nifi.svc.cluster.local
+            - name: NIFI_CLUSTER_ADDRESS
+              value: $(POD_NAME).nifi-nodes.nifi.svc.cluster.local
+            - name: NIFI_REMOTE_INPUT_HOST
+              value: $(POD_NAME).nifi-nodes.nifi.svc.cluster.local
+            - name: NIFI_WEB_PROXY_HOST
+              value: nifi.titusefferian.dev:443
+            - name: NIFI_CLUSTER_IS_NODE
+              value: "true"
+            - name: NIFI_CLUSTER_NODE_PROTOCOL_PORT
+              value: "11443"
+            - name: NIFI_ELECTION_MAX_CANDIDATES
+              value: "3"
+            - name: NIFI_CLUSTER_LEADER_ELECTION_IMPLEMENTATION
+              value: KubernetesLeaderElectionManager
+            - name: NIFI_STATE_MANAGEMENT_PROVIDER_CLUSTER
+              value: kubernetes-provider
+            - name: SINGLE_USER_CREDENTIALS_USERNAME
+              value: admin
+          image: apache/nifi:2.7.2
+          livenessProbe:
+            failureThreshold: 6
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 30
+            timeoutSeconds: 10
+          name: nifi
+          ports:
+            - containerPort: 8443
+              name: https
+            - containerPort: 52020
+              name: health
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - "curl -fsS http://localhost:52020/health/cluster | grep -q 'Status: CONNECTED'"
+            failureThreshold: 3
+            periodSeconds: 10
+            timeoutSeconds: 10
+          resources:
+            limits:
+              memory: 3Gi
+            requests:
+              cpu: 500m
+              memory: 2Gi
+          startupProbe:
+            failureThreshold: 90
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - mountPath: /data
+              name: data
+            - mountPath: /config
+              name: config
+            - mountPath: /secrets
+              name: secrets
+      enableServiceLinks: false
+      initContainers:
+        - command:
+            - /bin/sh
+            - -ec
+            - |-
+              aws secretsmanager get-secret-value --secret-id nifi/admin-password --query SecretString --output text > /secrets/admin-password
+              aws secretsmanager get-secret-value --secret-id nifi/sensitive-props-key --query SecretString --output text > /secrets/sensitive-props-key
+              aws secretsmanager get-secret-value --secret-id nifi/node-key --query SecretString --output text > /secrets/node-key
+          env:
+            - name: AWS_REGION
+              value: ap-northeast-1
+          image: public.ecr.aws/aws-cli/aws-cli:2.44.8
+          name: secrets
+          volumeMounts:
+            - mountPath: /secrets
+              name: secrets
+      nodeSelector:
+        topology.kubernetes.io/zone: ap-northeast-1a
+      securityContext:
+        fsGroup: 1000
+        runAsGroup: 1000
+        runAsUser: 1000
+      serviceAccountName: nifi
+      terminationGracePeriodSeconds: 60
+      volumes:
+        - emptyDir:
+            medium: Memory
+          name: secrets
+        - configMap:
+            name: nifi
+          name: config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 10Gi
+        storageClassName: nifi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: nifi
+  namespace: nifi
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: nifi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nifi
+  namespace: nifi
+spec:
+  ports:
+    - port: 8443
+      targetPort: https
+  selector:
+    app: nifi
+  type: ClusterIP

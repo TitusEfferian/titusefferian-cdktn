@@ -23,7 +23,17 @@ new LiveAccountStack(app, "live-account");
 new LiveAmplifyStack(app, "live-amplify");
 new LiveDnsStack(app, "live-dns");
 new LiveSsoStack(app, "live-sso");
-new ArgocdStack(app, "argocd", { eks, clusterEnabled: EKS_ENABLED, enabled: ARGOCD_ENABLED });
+const argocd = new ArgocdStack(app, "argocd", {
+  eks,
+  clusterEnabled: EKS_ENABLED,
+  enabled: ARGOCD_ENABLED,
+});
 new NginxStack(app, "nginx", { eks, clusterEnabled: EKS_ENABLED, enabled: NGINX_ENABLED });
-new NifiStack(app, "nifi", { eks, clusterEnabled: EKS_ENABLED, enabled: NIFI_ENABLED });
+new NifiStack(app, "nifi", {
+  eks,
+  argocd,
+  clusterEnabled: EKS_ENABLED,
+  argocdEnabled: ARGOCD_ENABLED,
+  enabled: NIFI_ENABLED,
+});
 app.synth();

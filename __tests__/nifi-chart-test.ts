@@ -1,19 +1,19 @@
 import { App } from "cdk8s";
-import { NifiChart } from "../stack/k8s/nifi-chart";
+import { NifiArgocdChart, NifiTerraformChart } from "../stack/k8s/nifi-chart";
 
 const HOST = "nifi.example.com";
 const REGION = "eu-west-1"; // Not the real one, so a region in the code itself fails.
 const CERTIFICATE_ARN = "arn:aws:acm:eu-west-1:123456789012:certificate/example";
 const NODE_CERTIFICATE = "-----BEGIN CERTIFICATE-----\nexample\n-----END CERTIFICATE-----\n";
 
-describe("NifiChart", () => {
-  const chart = new NifiChart(new App(), "nifi", {
+describe("the NiFi charts", () => {
+  const argocd = new NifiArgocdChart(new App(), "nifi", { host: HOST, region: REGION });
+  const terraform = new NifiTerraformChart(new App(), "nifi", {
     host: HOST,
-    region: REGION,
     certificateArn: CERTIFICATE_ARN,
     nodeCertificate: NODE_CERTIFICATE,
   });
-  const objects = chart.toJson();
+  const objects = [...argocd.toJson(), ...terraform.toJson()];
   const title = ({ kind, metadata }: { kind: string; metadata: { name: string } }) =>
     `${kind} ${metadata.name}`;
 
@@ -239,8 +239,26 @@ describe("NifiChart", () => {
     },
   };
 
-  it("has exactly these objects", () => {
-    expect(objects.map(title)).toEqual(Object.keys(expected));
+  // If both had the same object, they would undo each other's changes, or delete it for the other.
+  // Argo CD must not get the namespace: the volumes go with it.
+  it("gives each object to either Argo CD or Terraform", () => {
+    expect(argocd.toJson().map(title)).toEqual([
+      "ServiceAccount nifi",
+      "Role nifi",
+      "RoleBinding nifi",
+      "Service nifi-nodes",
+      "StatefulSet nifi",
+      "PodDisruptionBudget nifi",
+      "Service nifi",
+    ]);
+    expect(terraform.toJson().map(title)).toEqual([
+      "StorageClass nifi",
+      "Namespace nifi",
+      "ConfigMap nifi",
+      "IngressClass nifi",
+      "Ingress nifi",
+    ]);
+    expect(objects.map(title).sort()).toEqual(Object.keys(expected).sort());
   });
 
   // toEqual on everything, so an extra setting fails too: it could cost money.
@@ -254,18 +272,18 @@ describe("NifiChart", () => {
   });
 
   describe("links", () => {
-    const storageClass = chart.storageClass.toJson();
-    const namespace = chart.namespaceObject.toJson();
-    const serviceAccount = chart.serviceAccount.toJson();
-    const role = chart.role.toJson();
-    const roleBinding = chart.roleBinding.toJson();
-    const config = chart.config.toJson();
-    const nodes = chart.nodes.toJson();
-    const statefulSet = chart.statefulSet.toJson();
-    const disruptionBudget = chart.disruptionBudget.toJson();
-    const service = chart.service.toJson();
-    const ingressClass = chart.ingressClass.toJson();
-    const ingress = chart.ingress.toJson();
+    const storageClass = terraform.storageClass.toJson();
+    const namespace = terraform.namespaceObject.toJson();
+    const serviceAccount = argocd.serviceAccount.toJson();
+    const role = argocd.role.toJson();
+    const roleBinding = argocd.roleBinding.toJson();
+    const config = terraform.config.toJson();
+    const nodes = argocd.nodes.toJson();
+    const statefulSet = argocd.statefulSet.toJson();
+    const disruptionBudget = argocd.disruptionBudget.toJson();
+    const service = argocd.service.toJson();
+    const ingressClass = terraform.ingressClass.toJson();
+    const ingress = terraform.ingress.toJson();
 
     const pod = statefulSet.spec.template.spec;
     const [init] = pod.initContainers;
@@ -277,7 +295,7 @@ describe("NifiChart", () => {
     const annotation = (name: string) =>
       ingress.metadata.annotations[`alb.ingress.kubernetes.io/${name}`];
 
-    it("puts everything in the namespace that the chart creates", () => {
+    it("puts everything in the namespace that Terraform creates", () => {
       for (const { metadata } of [
         serviceAccount,
         role,
