@@ -159,9 +159,11 @@ spec:
             timeoutSeconds: 10
           resources:
             limits:
+              ephemeral-storage: 16Gi
               memory: 3Gi
             requests:
               cpu: 500m
+              ephemeral-storage: 2Gi
               memory: 2Gi
           startupProbe:
             failureThreshold: 90
