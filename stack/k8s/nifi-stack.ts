@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { App as K8sApp } from "cdk8s";
 import { Construct } from "constructs";
 import { EksPodIdentityAssociation } from "../../.gen/providers/aws/eks-pod-identity-association";

@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Fn, type TerraformStack } from "cdktn";
 import { AcmCertificate } from "../../.gen/providers/aws/acm-certificate";
 import { AcmCertificateValidation } from "../../.gen/providers/aws/acm-certificate-validation";

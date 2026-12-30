@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Construct } from "constructs";
 import { Route53Record } from "../../.gen/providers/aws/route53-record";
 import { Route53Zone } from "../../.gen/providers/aws/route53-zone";

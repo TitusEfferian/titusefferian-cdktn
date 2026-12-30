@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { App } from "cdktn";
 import { VercelStack } from "./stack/vercel/vercel-stack";
 

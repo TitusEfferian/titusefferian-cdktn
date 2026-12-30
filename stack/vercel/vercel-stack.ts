@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { TerraformStack } from "cdktn";
 import { Construct } from "constructs";
 import { Project } from "../../.gen/providers/vercel/project";
