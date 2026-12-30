@@ -157,8 +157,8 @@ describe("the NiFi charts", () => {
                   failureThreshold: 6,
                 },
                 resources: {
-                  requests: { cpu: "500m", memory: "2Gi" },
-                  limits: { memory: "3Gi" },
+                  requests: { cpu: "500m", memory: "2Gi", "ephemeral-storage": "2Gi" },
+                  limits: { memory: "3Gi", "ephemeral-storage": "16Gi" },
                 },
               },
             ],

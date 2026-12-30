@@ -198,8 +198,12 @@ export class NifiArgocdChart extends Chart {
                   requests: {
                     cpu: k8s.Quantity.fromString("500m"),
                     memory: k8s.Quantity.fromString("2Gi"),
+                    "ephemeral-storage": k8s.Quantity.fromString("2Gi"),
                   },
-                  limits: { memory: k8s.Quantity.fromString("3Gi") },
+                  limits: {
+                    memory: k8s.Quantity.fromString("3Gi"),
+                    "ephemeral-storage": k8s.Quantity.fromString("16Gi"),
+                  },
                 },
               },
             ],

@@ -227,6 +227,9 @@ Why the code in `stack/k8s/nifi-stack.ts` and `nifi-chart.ts` is the way it is:
 - A pod only gets access to the secrets if EKS already knows its role when it creates the pod. The `time_sleep`
   before the Application makes sure of that.
 - All nodes run in one zone, because an EBS volume can't follow its pod to another one.
+- Each node requests 2Gi of its EC2 node's disk and may use 16Gi (`ephemeral-storage`). That covers what NiFi unpacks
+  into `work` and its `logs`, not `/data`, which is the volume. The numbers are estimates: when NiFi is next on, check
+  them with `kubectl exec -n nifi nifi-0 -- du -sh work logs`.
 - `nifi.bored.yield.duration` is 1 second, not NiFi's default of 10 milliseconds. Some processors, such as ListS3 and
   QueryDatabaseTable, only run on the primary node. Before every try, the other nodes ask Kubernetes which node that
   is, and EKS logs each request: with the default, one such processor makes about 350 GB of logs a month. So an idle
