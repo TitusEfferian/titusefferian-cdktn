@@ -63,7 +63,6 @@ function readResult(): string {
 async function comment(): Promise<void> {
   const path = `issues/${env("PR")}/comments`;
   const { html_url } = await callGitHub<Comment>("POST", path, { body: readResult() });
-  // The URL is from GitHub's reply. A line break in it could start a workflow command in the log.
   console.log(new URL(html_url).href.replace(/[\r\n]/g, ""));
 }
 
