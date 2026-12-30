@@ -154,7 +154,10 @@ doesn't deploy the site: that still happens with the Vercel CLI.
   third-party actions are pinned to a commit, here and in `infra.yml`. Nothing updates them by itself. For the same
   reason, both workflows install with `npm ci --ignore-scripts` and call `tsc` from `node_modules/.bin`, not through
   `npx`, which keeps Sonar's S6505 and S8543 clear. The subnet CIDRs in `stack/aws/eks-stack.ts` have a comment that
-  turns off Sonar's S1313 on that line, because the addresses are in the VPC's private range.
+  turns off Sonar's S1313 on that line, because the addresses are in the VPC's private range. Files that create
+  constructs without keeping the result start with a comment that turns off Sonar's S1848. Sonar's automatic analysis
+  has no `node_modules` or `.gen`, so it can't tell that these classes are constructs. A new file that does the same
+  needs the same comment.
 - Never remove the project from the code to stop managing it: Terraform would delete the real project, with its
   deployments and domains. `preventDestroy` doesn't help, because it goes away with the code.
 - This repo is public, and so are its plans. Never put a secret in the code, or in an attribute that the plan or the

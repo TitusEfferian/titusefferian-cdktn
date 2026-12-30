@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Construct } from "constructs";
 import { EksAccessPolicyAssociation } from "../../.gen/providers/aws/eks-access-policy-association";
 import { SecretV1 } from "../../.gen/providers/kubernetes/secret-v1";

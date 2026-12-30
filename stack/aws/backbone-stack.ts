@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Construct } from "constructs";
 import { IamOpenidConnectProvider } from "../../.gen/providers/aws/iam-openid-connect-provider";
 import { IamRole } from "../../.gen/modules/iam-role";

@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Construct } from "constructs";
 import { SqsQueue } from "../../.gen/providers/aws/sqs-queue";
 import { AwsStack } from "./aws-stack";

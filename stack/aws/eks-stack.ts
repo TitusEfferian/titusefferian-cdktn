@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Fn, Token } from "cdktn";
 import { Construct } from "constructs";
 import { CloudwatchLogGroup } from "../../.gen/providers/aws/cloudwatch-log-group";

@@ -1,3 +1,4 @@
+/* eslint-disable sonarjs/constructor-for-side-effects -- constructs register themselves in their scope */
 import { Construct } from "constructs";
 import { SsoadminAccountAssignment } from "../../.gen/providers/aws/ssoadmin-account-assignment";
 import { SsoadminManagedPolicyAttachment } from "../../.gen/providers/aws/ssoadmin-managed-policy-attachment";
