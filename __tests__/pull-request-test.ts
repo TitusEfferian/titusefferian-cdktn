@@ -24,6 +24,7 @@ let pulls: object[];
 let comments: FakeComment[];
 let saved: { request: string; body: string }[];
 let statusForSaving: number;
+let urlOfSaved: string;
 
 const server = createServer(async (request, response) => {
   let body = "";
@@ -43,7 +44,7 @@ const server = createServer(async (request, response) => {
     reply(200, comments);
   } else {
     saved.push({ request: route, body: JSON.parse(body).body });
-    reply(statusForSaving, { html_url: COMMENT_URL });
+    reply(statusForSaving, { html_url: urlOfSaved });
   }
 });
 
@@ -64,6 +65,7 @@ beforeEach(() => {
   comments = [];
   saved = [];
   statusForSaving = 200;
+  urlOfSaved = COMMENT_URL;
 });
 afterEach(() => {
   rmSync(folder, { recursive: true, force: true });
@@ -144,6 +146,16 @@ describe("comment", () => {
 
 Commit abc · [See the run](https://github.com/owner/repo/actions/runs/1/attempts/2) for the details.
 `);
+  });
+
+  it("prints the comment's URL on one line, even if GitHub's reply has a line break", async () => {
+    writeResult();
+    urlOfSaved = `${COMMENT_URL}\n::error::forged`;
+
+    const { exitCode, stdout } = await runScript("comment");
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe(`${COMMENT_URL}::error::forged\n`);
+    expect(stdout.split("\n").filter((line) => line.startsWith("::"))).toEqual([]);
   });
 
   it("fails if GitHub refuses the comment", async () => {
