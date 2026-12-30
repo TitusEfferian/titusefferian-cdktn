@@ -151,7 +151,7 @@ doesn't deploy the site: that still happens with the Vercel CLI.
   Change it in the Vercel dashboard.
 - In AWS, the workflow's login is limited to this stack's state and its lock. If the stack's name changes, so must the
   `inline-session-policy` in `vercel.yml`. Code in the job could still request a login for the full role, so the
-  third-party actions are pinned to a commit. Nothing updates them by itself.
+  third-party actions are pinned to a commit, here and in `infra.yml`. Nothing updates them by itself.
 - Never remove the project from the code to stop managing it: Terraform would delete the real project, with its
   deployments and domains. `preventDestroy` doesn't help, because it goes away with the code.
 - This repo is public, and so are its plans. Never put a secret in the code, or in an attribute that the plan or the
