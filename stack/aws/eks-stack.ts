@@ -28,7 +28,7 @@ export class EksStack extends AwsStack {
     const vpc = new Vpc(this, "vpc", {
       name: CLUSTER_NAME,
       azs: [`${REGION}a`, `${REGION}c`],
-      publicSubnets: ["10.0.0.0/20", "10.0.16.0/20"],
+      publicSubnets: ["10.0.0.0/20", "10.0.16.0/20"], // eslint-disable-line sonarjs/no-hardcoded-ip -- subnets of the VPC's own private range
       mapPublicIpOnLaunch: true,
       publicSubnetTags: { "kubernetes.io/role/elb": "1" },
     });
