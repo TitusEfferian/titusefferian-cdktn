@@ -2,7 +2,7 @@ const MAX_COMMENT_BYTES = 60_000;
 const WRAPPER_BYTES = 500;
 
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
-const PRIVATE_STACKS = ["live-amplify", "live-legacy-lambdas"];
+const PRIVATE_STACKS = ["live-amplify"];
 
 const CI_STACK = "(?:eks|argocd|nginx|nifi|vercel|live-[a-z0-9-]+)";
 
