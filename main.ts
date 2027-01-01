@@ -12,6 +12,7 @@ import { EksStack } from "./stack/aws/eks-stack";
 import { LiveAccountStack } from "./stack/aws/live-account-stack";
 import { LiveAmplifyStack } from "./stack/aws/live-amplify-stack";
 import { LiveDnsStack } from "./stack/aws/live-dns-stack";
+import { LiveLegacyBucketsStack } from "./stack/aws/live-legacy-buckets-stack";
 import { LiveSsoStack } from "./stack/aws/live-sso-stack";
 import { ArgocdStack } from "./stack/k8s/argocd-stack";
 import { NginxStack } from "./stack/k8s/nginx-stack";
@@ -23,6 +24,7 @@ const eks = new EksStack(app, "eks", { enabled: EKS_ENABLED, logs: EKS_LOGS_ENAB
 new LiveAccountStack(app, "live-account");
 new LiveAmplifyStack(app, "live-amplify");
 new LiveDnsStack(app, "live-dns");
+new LiveLegacyBucketsStack(app, "live-legacy-buckets");
 new LiveSsoStack(app, "live-sso");
 const argocd = new ArgocdStack(app, "argocd", {
   eks,
