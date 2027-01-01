@@ -5,6 +5,7 @@ import { EksStack } from "../stack/aws/eks-stack";
 import { LiveAccountStack } from "../stack/aws/live-account-stack";
 import { LiveAmplifyStack } from "../stack/aws/live-amplify-stack";
 import { LiveDnsStack } from "../stack/aws/live-dns-stack";
+import { LiveLegacyLambdasStack } from "../stack/aws/live-legacy-lambdas-stack";
 import { LiveSsoStack } from "../stack/aws/live-sso-stack";
 import { ArgocdStack } from "../stack/k8s/argocd-stack";
 import { NginxStack } from "../stack/k8s/nginx-stack";
@@ -26,6 +27,7 @@ describe("the state of every AWS stack", () => {
     ["live-account", (app) => new LiveAccountStack(app, "live-account")],
     ["live-amplify", (app) => new LiveAmplifyStack(app, "live-amplify")],
     ["live-dns", (app) => new LiveDnsStack(app, "live-dns")],
+    ["live-legacy-lambdas", (app) => new LiveLegacyLambdasStack(app, "live-legacy-lambdas")],
     ["live-sso", (app) => new LiveSsoStack(app, "live-sso")],
     ["argocd", (app) => new ArgocdStack(app, "argocd", { eks: createEks(app), ...off })],
     ["nginx", (app) => new NginxStack(app, "nginx", { eks: createEks(app), ...off })],
