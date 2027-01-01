@@ -14,9 +14,6 @@ jest.mock("../stack/aws/eks-stack", () => ({ EksStack: mockEksStack }));
 jest.mock("../stack/aws/live-account-stack", () => ({ LiveAccountStack: jest.fn() }));
 jest.mock("../stack/aws/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn() }));
 jest.mock("../stack/aws/live-dns-stack", () => ({ LiveDnsStack: jest.fn() }));
-jest.mock("../stack/aws/live-legacy-buckets-stack", () => ({
-  LiveLegacyBucketsStack: jest.fn(),
-}));
 jest.mock("../stack/aws/live-sso-stack", () => ({ LiveSsoStack: jest.fn() }));
 jest.mock("../stack/k8s/argocd-stack", () => ({ ArgocdStack: mockArgocdStack }));
 jest.mock("../stack/k8s/nginx-stack", () => ({ NginxStack: mockNginxStack }));
