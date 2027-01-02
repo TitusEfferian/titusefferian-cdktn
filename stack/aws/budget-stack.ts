@@ -4,7 +4,7 @@ import { BudgetsBudget } from "../../.gen/providers/aws/budgets-budget";
 import { AwsStack } from "./aws-stack";
 
 // Deployed by CI on every merge.
-export class LiveBudgetStack extends AwsStack {
+export class BudgetStack extends AwsStack {
   constructor(scope: Construct, id: string) {
     super(scope, id);
 

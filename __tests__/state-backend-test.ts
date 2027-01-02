@@ -1,10 +1,10 @@
 import { type App, TerraformStack, Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
 import { BackboneStack } from "../stack/aws/backbone-stack";
+import { BudgetStack } from "../stack/aws/budget-stack";
 import { EksStack } from "../stack/aws/eks-stack";
 import { LiveAccountStack } from "../stack/aws/live-account-stack";
 import { LiveAmplifyStack } from "../stack/aws/live-amplify-stack";
-import { LiveBudgetStack } from "../stack/aws/live-budget-stack";
 import { LiveDnsStack } from "../stack/aws/live-dns-stack";
 import { LiveSsoStack } from "../stack/aws/live-sso-stack";
 import { ArgocdStack } from "../stack/k8s/argocd-stack";
@@ -23,10 +23,10 @@ describe("the state of every AWS stack", () => {
   // With another key, Terraform would find no state and create everything again.
   it.each<[string, (app: App) => TerraformStack]>([
     ["backbone", (app) => new BackboneStack(app, "backbone")],
+    ["budget", (app) => new BudgetStack(app, "budget")],
     ["eks", createEks],
     ["live-account", (app) => new LiveAccountStack(app, "live-account")],
     ["live-amplify", (app) => new LiveAmplifyStack(app, "live-amplify")],
-    ["live-budget", (app) => new LiveBudgetStack(app, "live-budget")],
     ["live-dns", (app) => new LiveDnsStack(app, "live-dns")],
     ["live-sso", (app) => new LiveSsoStack(app, "live-sso")],
     ["argocd", (app) => new ArgocdStack(app, "argocd", { eks: createEks(app), ...off })],

@@ -1,10 +1,10 @@
 import { Testing } from "cdktn";
 import { targetVersions } from "../cdktf.json";
-import { LiveBudgetStack } from "../stack/aws/live-budget-stack";
+import { BudgetStack } from "../stack/aws/budget-stack";
 
-describe("LiveBudgetStack", () => {
+describe("BudgetStack", () => {
   const app = Testing.app({ context: { targetVersions } }); // Testing doesn't read cdktf.json.
-  const stack = new LiveBudgetStack(app, "live-budget");
+  const stack = new BudgetStack(app, "budget");
   const { resource, module, import: imports } = JSON.parse(Testing.synth(stack, true));
 
   // toEqual on the whole object, so an extra resource or setting fails too: it would change AWS.

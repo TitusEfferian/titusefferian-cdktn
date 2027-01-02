@@ -8,10 +8,10 @@ import {
   NIFI_ENABLED,
 } from "./config/toggles";
 import { BackboneStack } from "./stack/aws/backbone-stack";
+import { BudgetStack } from "./stack/aws/budget-stack";
 import { EksStack } from "./stack/aws/eks-stack";
 import { LiveAccountStack } from "./stack/aws/live-account-stack";
 import { LiveAmplifyStack } from "./stack/aws/live-amplify-stack";
-import { LiveBudgetStack } from "./stack/aws/live-budget-stack";
 import { LiveDnsStack } from "./stack/aws/live-dns-stack";
 import { LiveSsoStack } from "./stack/aws/live-sso-stack";
 import { ArgocdStack } from "./stack/k8s/argocd-stack";
@@ -20,10 +20,10 @@ import { NifiStack } from "./stack/k8s/nifi-stack";
 
 const app = new App();
 new BackboneStack(app, "backbone");
+new BudgetStack(app, "budget");
 const eks = new EksStack(app, "eks", { enabled: EKS_ENABLED, logs: EKS_LOGS_ENABLED });
 new LiveAccountStack(app, "live-account");
 new LiveAmplifyStack(app, "live-amplify");
-new LiveBudgetStack(app, "live-budget");
 new LiveDnsStack(app, "live-dns");
 new LiveSsoStack(app, "live-sso");
 const argocd = new ArgocdStack(app, "argocd", {

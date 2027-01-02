@@ -93,6 +93,7 @@ describe("safeLine", () => {
 
 describe("isDeployedByCi", () => {
   it.each([
+    ["budget", true],
     ["eks", true],
     ["argocd", true],
     ["nginx", true],
@@ -100,6 +101,7 @@ describe("isDeployedByCi", () => {
     ["vercel", true],
     ["live-dns", true],
     ["backbone", false],
+    ["budget-2", false],
     ["argocd-2", false],
     ["nginx-2", false],
     ["nifi-2", false],
