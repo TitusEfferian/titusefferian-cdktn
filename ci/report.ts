@@ -4,7 +4,7 @@ const WRAPPER_BYTES = 500;
 // The values in these stacks can be sensitive, and this repo is public: only names may get out.
 const PRIVATE_STACKS = ["live-amplify"];
 
-const CI_STACK = "(?:eks|argocd|nginx|nifi|vercel|live-[a-z0-9-]+)";
+const CI_STACK = "(?:budget|eks|argocd|nginx|nifi|vercel|live-[a-z0-9-]+)";
 
 const TYPE = "(?:aws|kubernetes|time|tls|vercel)_[a-z0-9_]+";
 const ADDRESS = String.raw`(?:module\.[\w-]+(?:\[\d+\])?\.)*${TYPE}\.[\w-]+(?:\[\d+\])?`;

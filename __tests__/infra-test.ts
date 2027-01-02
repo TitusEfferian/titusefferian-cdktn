@@ -80,7 +80,7 @@ No outputs found.
 
     const { exitCode, stdout, calls, result } = runInfra("deploy", ["backbone", "live-account"]);
 
-    expect(calls).toBe("deploy live-* eks argocd nginx nifi --auto-approve\n");
+    expect(calls).toBe("deploy live-* budget eks argocd nginx nifi --auto-approve\n");
     expect(exitCode).toBe(0);
     // The IDs and other lines are left out.
     expect(stdout).toBe(`live-account  aws_ebs_encryption_by_default.ebs-encryption: Destroying...

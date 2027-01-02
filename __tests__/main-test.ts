@@ -10,6 +10,7 @@ const mockNifiStack = jest.fn();
 const mockVercelStack = jest.fn();
 jest.mock("cdktn", () => ({ App: jest.fn(() => ({ synth: jest.fn() })) }));
 jest.mock("../stack/aws/backbone-stack", () => ({ BackboneStack: jest.fn() }));
+jest.mock("../stack/aws/budget-stack", () => ({ BudgetStack: jest.fn() }));
 jest.mock("../stack/aws/eks-stack", () => ({ EksStack: mockEksStack }));
 jest.mock("../stack/aws/live-account-stack", () => ({ LiveAccountStack: jest.fn() }));
 jest.mock("../stack/aws/live-amplify-stack", () => ({ LiveAmplifyStack: jest.fn() }));
