@@ -11,6 +11,7 @@ import { BackboneStack } from "./stack/aws/backbone-stack";
 import { EksStack } from "./stack/aws/eks-stack";
 import { LiveAccountStack } from "./stack/aws/live-account-stack";
 import { LiveAmplifyStack } from "./stack/aws/live-amplify-stack";
+import { LiveBudgetStack } from "./stack/aws/live-budget-stack";
 import { LiveDnsStack } from "./stack/aws/live-dns-stack";
 import { LiveSsoStack } from "./stack/aws/live-sso-stack";
 import { ArgocdStack } from "./stack/k8s/argocd-stack";
@@ -22,6 +23,7 @@ new BackboneStack(app, "backbone");
 const eks = new EksStack(app, "eks", { enabled: EKS_ENABLED, logs: EKS_LOGS_ENABLED });
 new LiveAccountStack(app, "live-account");
 new LiveAmplifyStack(app, "live-amplify");
+new LiveBudgetStack(app, "live-budget");
 new LiveDnsStack(app, "live-dns");
 new LiveSsoStack(app, "live-sso");
 const argocd = new ArgocdStack(app, "argocd", {
